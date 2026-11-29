@@ -71,7 +71,7 @@ No model decides anything. Every score comes from people.
 
 - **Votes, compared within each site.** A story is ranked against the other stories on its own site that day, so the top of Lobsters ties with the top of Hacker News. Hacker News stories come from the last 48 hours with at least 60 points: reads that held up, not what is on top this minute. [Tildes](https://tildes.net), a small non-profit community, adds votes for science, space, health, design, finance, games, film, books and more, one group at a time.
 - **Agreement.** The same link on Hacker News and Lobsters, or in two newsletters, or on an expert's blog and Hacker News, gets a bonus for every extra independent place.
-- **Editors' picks.** Every link in the latest issue of hand-curated newsletters (SRE Weekly, Golang Weekly, This Week in Rust, Import AI, Sidebar for designers, Abnormal Returns for finance and others) counts as a vote from a human editor. Sponsor blocks and click trackers are stripped.
+- **Editors' picks.** Every link in the latest issue of hand-curated newsletters (SRE Weekly, Golang Weekly, This Week in Rust, Import AI, Sidebar and UX Design Weekly for designers, Abnormal Returns for finance, Graphics Programming Weekly for game developers, Larry Ferlazzo for teachers and others) counts as a vote from a human editor. Sponsor blocks and click trackers are stripped.
 - **Expert blogs** (Julia Evans, Brendan Gregg, Nielsen Norman Group, Derek Lowe, Quanta Magazine, Human Transit and others) start high because they post rarely and well. Company marketing and firehoses (Medium tags, trade news, general news) start low.
 - **Topics stay in their field.** Topics come from words in the title. A source that names its topics keeps its posts inside its own field, so a medical journal's "novel agents" never shows up under AI agents.
 - **News is not a read.** Stories from general news and consumer tech sites (BBC, The Verge and others) need a vote on Hacker News, Lobsters or Tildes or an editor's pick to get in, and even then they start lower.
@@ -86,17 +86,17 @@ No model decides anything. Every score comes from people.
  ──────────────                     ──────────────────────────────────────           ────────────
  Hacker News, Lobsters, Tildes,     pipeline/build.py                                site/
  GitHub Trending, DEV, Mastodon     1. fetch everything (sources.py)        ──▶      index.html + app.js
- 12 newsletter editors      ──▶     2. score: votes per site, agreement,             data/today.json
- 250+ blogs, journals, magazines       noise rules (rank.py)
+ 15 newsletter editors      ──▶     2. score: votes per site, agreement,             data/today.json
+ 800+ blogs, journals, YouTube         noise rules (rank.py)
  Reddit (optional)                  3. pick a varied list, 6 per topic at most
  Hacker News reposts (classics)     4. one classic per topic (classics.py)
                                     5. measure reading time (length.py)
                                     6. write site/data/today.json
 ```
 
-There is no server and no database. A scheduled GitHub Actions job runs the Python pipeline, which writes one JSON file of about 300 picks and 60 classics across every field. The static page loads that file and filters it in the browser for the reader's topics. The list of links already shown is kept in the Actions cache between runs.
+There is no server and no database. A scheduled GitHub Actions job runs the Python pipeline, which writes one JSON file of about 340 picks and 60 classics across every field (about 65 KB gzipped). The static page loads that file and filters it in the browser for the reader's topics. The list of links already shown is kept in the Actions cache between runs.
 
-The pipeline fetches about 280 sources concurrently with a timeout on each, in under two minutes. Its only dependencies are `httpx` and `feedparser`.
+The pipeline fetches about 870 sources concurrently, in about two minutes. Each request has its own timeout, no site gets more than four requests at a time, and the voting sites are fetched first so they never wait behind the feeds. Its only dependencies are `httpx` and `feedparser`.
 
 ## Privacy
 
@@ -151,6 +151,7 @@ GitHub Pages can't send custom response headers, so the page sets its Content-Se
 ## Operations
 
 - **One broken source never stops the run.** Every source is fetched on its own, and the build log prints the status of each one (`ok 25`, `error HTTPStatusError`, `skipped`).
+- **No `substack.com` addresses.** Substack refuses requests from GitHub Actions, so a newsletter is only added when it has its own domain. A test enforces this.
 - **Bad days don't ship.** If fewer than 40 candidates come back, the build exits with an error and nothing is published, so yesterday's page stays up.
 - **Readers are told when a list is late.** If the new list hasn't arrived, the page says it is showing the previous day's picks.
 - **History.** Links shown in the last 14 days and every classic shown in the last 10 years are kept in the Actions cache, so nothing repeats across days or redeploys.

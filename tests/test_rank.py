@@ -193,6 +193,8 @@ def test_general_news_starts_lower():
 def test_sponsor_posts_are_dropped():
     assert not rank.keep(cand("Sponsor: AnyPost"))
     assert not rank.keep(cand("Grab the Best Black Friday Deals on 3D Tools"))
+    assert not rank.keep(cand("Why You're Failing at Sales (And How to Fix Your Pricing) 24-Hours Only"))
+    assert not rank.keep(cand("LIMITED TIME OFFER: All in One Interview Prep"))
     assert not rank.keep(cand("How Busan deals with stairs #daypass #busan"))
     assert not rank.keep(cand("Correction: Trial of semaglutide in adolescents"))
     assert not rank.keep(cand("Midweek Movie Free Talk"))

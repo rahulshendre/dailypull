@@ -62,8 +62,17 @@ def feed_entry(spec) -> tuple[str, str, list, float, str]:
     return name, url, hints, prior, kind
 
 
+# One publication can have several feeds (Medium tags, Quanta's sections). They share a name, so a
+# link in two of them is not counted as two places agreeing, and their status keys get the URL's tail.
+_REPEATED = {name for name in (spec[0] for spec in config.FEEDS)
+             if sum(spec[0] == name for spec in config.FEEDS) > 1}
+
+
 def status_key(name: str, url: str) -> str:
-    return f"{name} #{url.rstrip('/').rsplit('/', 1)[-1]}" if name == "Medium" else name
+    if name not in _REPEATED:
+        return name
+    tail = [part for part in re.split(r"[/?=&]", url) if part and part not in ("feed", "rss", "index.rss")]
+    return f"{name} #{tail[-1]}"
 
 
 def tags_to_topics(tags) -> list[str]:
@@ -394,12 +403,23 @@ async def gather_all(timeout: float = 40.0, env: dict | None = None,
 
     env = os.environ if env is None else env
     status: dict = {}
-    limits = httpx.Limits(max_connections=24)
+    limits = httpx.Limits(max_connections=32)
+    # Waiting for a free connection is not a slow site: with 700 feeds in the queue, only the
+    # request itself is timed.
+    timeouts = httpx.Timeout(timeout, pool=None)
     async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}, follow_redirects=True,
-                                 timeout=timeout, limits=limits, transport=transport) as client:
+                                 timeout=timeouts, limits=limits, transport=transport) as client:
+        per_host: dict[str, asyncio.Semaphore] = {}
+
+        async def polite_get(url):
+            """At most PER_HOST requests to one site at a time (YouTube alone hosts 140+ feeds)."""
+            turn = per_host.setdefault(urlparse(url).netloc, asyncio.Semaphore(config.PER_HOST))
+            async with turn:
+                return await _get(client, url)
+
         async def feed(spec):
             name, url, hints, prior, kind = feed_entry(spec)
-            return parse_feed(name, (await _get(client, url)).text, hints, prior=prior, kind=kind)
+            return parse_feed(name, (await polite_get(url)).text, hints, prior=prior, kind=kind)
 
         async def mastodon(instance):
             resp = await _get(client, f"https://{instance}/api/v1/trends/links?limit=20")
@@ -407,7 +427,7 @@ async def gather_all(timeout: float = 40.0, env: dict | None = None,
 
         async def editor(spec):
             name, url, hints, style = spec
-            items = parse_editor(name, (await _get(client, url)).text, hints, style)
+            items = parse_editor(name, (await polite_get(url)).text, hints, style)
             return await resolve_redirects(client, items)
 
         async def hn():
@@ -417,11 +437,14 @@ async def gather_all(timeout: float = 40.0, env: dict | None = None,
                    f"&numericFilters=created_at_i>{since},points>={config.HN_MIN_POINTS}")
             return parse_hn((await _get(client, url)).json())
 
-        tildes_turn = asyncio.Semaphore(2)  # a small non-profit site: a couple of requests at a time
+        tildes_turn = asyncio.Semaphore(1)  # a small non-profit site: one request at a time, with a pause
 
         async def tildes(group):
             async with tildes_turn:
-                resp = await _get(client, f"https://tildes.net/~{group}/topics.atom")
+                try:
+                    resp = await _get(client, f"https://tildes.net/~{group}/topics.atom")
+                finally:
+                    await asyncio.sleep(config.TILDES_PAUSE)
                 return parse_tildes(group, resp.text)
 
         async def lobsters():
@@ -433,16 +456,17 @@ async def gather_all(timeout: float = 40.0, env: dict | None = None,
         async def trending():
             return parse_github_trending((await _get(client, "https://github.com/trending?since=daily")).text)[:20]
 
-        jobs = [_run(status_key(spec[0], spec[1]), status, feed(spec)) for spec in config.FEEDS]
-        jobs += [_run(spec[0], status, editor(spec)) for spec in config.EDITORS]
-        jobs += [_run(f"Mastodon {i}", status, mastodon(i)) for i in config.MASTODON_INSTANCES]
-        jobs += [_run(f"Tildes ~{g}", status, tildes(g)) for g in config.TILDES_GROUPS]
-        jobs += [
+        # The voting crowds go first: they carry the most weight, so they must never wait behind feeds.
+        jobs = [
             _run("Hacker News", status, hn()),
             _run("Lobsters", status, lobsters()),
             _run("DEV", status, devto()),
             _run("GitHub Trending", status, trending()),
         ]
+        jobs += [_run(f"Mastodon {i}", status, mastodon(i)) for i in config.MASTODON_INSTANCES]
+        jobs += [_run(f"Tildes ~{g}", status, tildes(g)) for g in config.TILDES_GROUPS]
+        jobs += [_run(spec[0], status, editor(spec)) for spec in config.EDITORS]
+        jobs += [_run(status_key(spec[0], spec[1]), status, feed(spec)) for spec in config.FEEDS]
         reddit_id, reddit_secret = env.get("REDDIT_CLIENT_ID"), env.get("REDDIT_CLIENT_SECRET")
         if reddit_id and reddit_secret:
             jobs.append(_run("Reddit", status, fetch_reddit(client, reddit_id, reddit_secret)))

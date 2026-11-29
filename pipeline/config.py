@@ -52,6 +52,7 @@ TAG_TOPICS = {
 # people too, from every field. Read through each group's public Atom feed.
 TILDES_GROUPS = {group: topics for f in FIELDS for group, topics in f["tildes"].items()}
 TILDES_MIN_VOTES = 3
+TILDES_PAUSE = 1.5         # seconds between Tildes requests: it is a small site
 
 # When two topics match equally, the narrower one wins ("security incident" is security, not devops).
 # Engineering first in its own order, then every other field's topics in the order they are listed.
@@ -60,7 +61,8 @@ TOPIC_PRIORITY += [t for t in TOPICS if t not in TOPIC_PRIORITY]
 
 MAX_AGE_HOURS = 120       # blog posts older than this are skipped
 PER_FEED = 8              # newest posts taken from each feed
-MAX_CANDIDATES = 1500     # best candidates kept after scoring
+PER_HOST = 4              # requests to one site at a time
+MAX_CANDIDATES = 3000     # best candidates kept after scoring
 MIN_CANDIDATES = 100      # fewer than this means sources are broken: fail instead of publishing junk
 HISTORY_DAYS = 14         # a link shown in the last N days is not shown again
 REFRESH_UTC = (0, 30)     # the daily workflow runs at 00:30 UTC
@@ -123,7 +125,8 @@ NOISE_TITLES = [r"who is hiring", r"who wants to be hired", r"seeking freelancer
                 r"^in this issue\b", r"\bfree talk\b", r"^weekly .*thread\b", r"\bmegathread\b",
                 r"^(what are you|what have you been) (reading|watching|playing)\b",
                 # shopping, weekly open threads, hashtag-only video shorts
-                r"\b(black friday|cyber monday|prime day)\b", r"^friday squid blogging", r"#\w+.*#\w+",
+                r"\b(black friday|cyber monday|prime day)\b", r"\blimited[- ]time\b", r"\b\d+[- ]hours? only\b",
+                r"\b\d+% off\b", r"\bwebinar\b", r"^friday squid blogging", r"#\w+.*#\w+",
                 # explicit content and one-line obituaries ("Name, RIP")
                 r"\bporn\b", r",\s*rip\s*$"]
 

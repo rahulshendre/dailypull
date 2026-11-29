@@ -155,6 +155,11 @@ def test_every_configured_editor_is_well_formed():
         assert style in ("issue", "linkblog", "links"), name
 
 
+def test_feeds_never_use_substack_addresses():
+    # substack.com blocks requests from GitHub Actions; a newsletter's own domain works.
+    assert not [spec[1] for spec in config.FEEDS + config.EDITORS if "substack.com" in spec[1]]
+
+
 def test_status_keys_are_unique():
     keys = [sources.status_key(spec[0], spec[1]) for spec in config.FEEDS] + [e[0] for e in config.EDITORS]
     assert len(keys) == len(set(keys))
@@ -278,7 +283,8 @@ def test_resolve_redirects_follows_click_trackers():
     assert out[1]["kind"] == "article" or out[1]["kind"] == "paper"
 
 
-def test_gather_all_survives_broken_sources():
+def test_gather_all_survives_broken_sources(monkeypatch):
+    monkeypatch.setattr(config, "TILDES_PAUSE", 0)
     hn = load("hn.json")
 
     def handler(request: httpx.Request) -> httpx.Response:
