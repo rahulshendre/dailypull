@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from pipeline import publish
+
 playwright = pytest.importorskip("playwright.sync_api")
 
 SITE = Path(__file__).resolve().parent.parent / "site"
@@ -96,8 +98,10 @@ def site(tmp_path):
 
     def write(data):
         (root / "data" / "today.json").write_text(json.dumps(data))
+        publish.write_field_data(data, root / "data")
 
     write(make_data())
+    publish.write_site(make_data(), root, "https://example.test/")  # /engineering/, /design/ and feeds
     server = Server(root)
     server.write = write
     server.root = root
@@ -282,6 +286,7 @@ def test_empty_topics_offer_everything(page, site):
     setup(page, topics=("Career and craft",))
     assert page.locator("#empty").is_visible()
     page.click("#empty-all")
+    page.wait_for_selector("#reads .read")  # every field's list is fetched now
     assert len(titles(page)) == 3
     assert page.locator("#notice").is_visible()
 
@@ -329,7 +334,8 @@ def test_reading_time_shows_only_when_measured(page, site):
 
 
 def test_error_state_and_retry(page, site):
-    (site.root / "data" / "today.json").unlink()
+    for f in (site.root / "data").glob("*.json"):
+        f.unlink()
     page.goto(site.url)
     page.click(".field-pick[data-field='engineering']")
     page.click("#setup-save")
@@ -407,3 +413,55 @@ def test_dark_system_theme_is_followed_until_the_reader_picks(browser, site):
     assert pg.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)"
     assert pg.inner_text("#theme-toggle") == "Light"
     ctx.close()
+
+
+def test_a_field_has_its_own_address_and_no_hash(page, site):
+    page.goto(site.url)
+    setup(page)
+    assert page.url == site.url + "engineering/"
+    assert page.locator(".mark").get_attribute("href") == site.url
+    page.reload()
+    page.wait_for_selector("#view-today:not([hidden])")
+    page.keyboard.press("Tab")  # the skip link appears on keyboard focus
+    page.keyboard.press("Enter")
+    assert page.evaluate("document.activeElement.id") == "main"
+    assert page.url == site.url + "engineering/"  # no "#main"
+    assert titles(page) == ["AI read 0", "AI read 1", "AI read 2"]
+    link = page.locator("#foot-feed a")
+    assert link.inner_text() == "RSS feed" and link.get_attribute("href") == site.url + "engineering/feed.xml"
+    assert page.errors == []
+
+
+def test_a_field_page_opens_straight_to_its_reads(page, site):
+    page.goto(site.url + "engineering/")
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.title().endswith("Daily Pull")
+    assert titles(page)[:2] == ["AI read 0", "AI read 1"]  # every engineering topic, best first
+    assert page.inner_text("#today-for") == "For software engineers"
+    assert page.evaluate("localStorage.getItem('dp.prefs.v1')") is None  # nothing saved until you change it
+    page.click("#edit-topics")
+    assert page.inner_text("#setup-field") == "Software engineer"
+    assert page.errors == []
+
+
+def test_a_field_page_loads_only_its_own_data(browser, site):
+    ctx = browser.new_context()
+    pg = ctx.new_page()
+    seen = []
+    pg.on("request", lambda r: seen.append(r.url) if "/data/" in r.url else None)
+    pg.goto(site.url + "engineering/")
+    pg.wait_for_selector("#view-today:not([hidden])")
+    assert seen == [site.url + "data/engineering.json"]
+    ctx.close()
+
+
+def test_changing_field_on_a_field_page_moves_to_that_fields_address(page, site):
+    page.goto(site.url + "engineering/")
+    page.wait_for_selector("#view-today:not([hidden])")
+    page.click("#edit-topics")
+    page.click("#change-field")
+    page.click(".field-pick[data-field='design']")
+    page.click("#setup-save")
+    page.wait_for_url(site.url + "design/")
+    page.wait_for_selector("#view-today:not([hidden]), #empty")
+    assert page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1')).field") == "design"

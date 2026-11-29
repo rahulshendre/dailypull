@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from pipeline import build, classics, config, length, sources
+from pipeline import build, classics, config, length, publish, sources
 from pipeline.fields import FIELDS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -127,6 +127,42 @@ def test_old_history_files_still_load(tmp_path):
     assert build.load_history(path) == {"shown": {}, "classics": {}}
 
 
+def test_each_field_gets_its_own_data_page_and_feed(tmp_path, fake_sources):
+    import xml.etree.ElementTree as ET
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "index.html").write_text((ROOT / "site" / "index.html").read_text())
+    assert build.main(["--out", str(site / "data"), "--history", str(tmp_path / "h.json"), "--site", str(site)]) == 0
+    doc = json.loads((site / "data" / "today.json").read_text())
+
+    eng = json.loads((site / "data" / "engineering.json").read_text())
+    assert eng["field"] == "engineering" and eng["date"] == doc["date"]
+    assert eng["picks"] and all(set(p["topics"]) & set(FIELDS[0]["topics"]) for p in eng["picks"])
+    design = json.loads((site / "data" / "design.json").read_text())
+    assert design["picks"] == [] and "topics" not in design  # nothing in the fake data is about design
+
+    page = (site / "design" / "index.html").read_text()
+    assert '<html lang="en" data-field="design">' in page
+    assert '<base href="../">' in page and "base-uri 'self'" in page
+    assert "<title>Daily Pull for designers</title>" in page
+    assert '<meta property="og:title" content="Daily Pull for designers">' in page
+    assert 'href="design/feed.xml"' in page
+
+    channel = ET.parse(site / "engineering" / "feed.xml").getroot().find("channel")
+    assert channel.findtext("title") == "Daily Pull for software engineers"
+    assert channel.findtext("link") == config.SITE_URL + "engineering/"
+    items = channel.findall("item")
+    assert 1 <= len(items) <= publish.FEED_ITEMS + 1
+    assert items[0].findtext("link").startswith("https://example.com/story/")
+    assert items[0].findtext("guid") == items[0].findtext("link")
+    assert ET.parse(site / "feed.xml").getroot().find("channel").findtext("title") == "Daily Pull"
+
+
+def test_page_template_must_have_every_slot():
+    with pytest.raises(ValueError):
+        publish.render_page("<html><head></head></html>", FIELDS[0])
+
+
 def test_rerun_on_the_same_day_replaces_that_days_list(tmp_path):
     path = tmp_path / "h.json"
     path.write_text(json.dumps({"shown": {"https://a.example": "2026-11-25", "https://b.example": "2026-11-26"},
@@ -155,7 +191,7 @@ def test_history_drops_old_entries(tmp_path):
 def test_frontend_fields_match_pipeline():
     js = (ROOT / "site" / "assets" / "app.js").read_text()
     block = re.search(r"/\* fields:start \*/(.*?)/\* fields:end \*/", js, re.S).group(1)
-    assert json.loads(block) == [{k: f[k] for k in ("id", "label", "note", "topics")} for f in FIELDS]
+    assert json.loads(block) == [{k: f[k] for k in ("id", "label", "audience", "note", "topics")} for f in FIELDS]
 
 
 def test_fields_are_well_formed():

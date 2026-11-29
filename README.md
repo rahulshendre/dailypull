@@ -40,8 +40,10 @@ Say what you do (engineer, designer, doctor, scientist, founder, writer, teacher
 - **Nothing repeats.** A link shown in the last 14 days is not shown again, and each classic appears only once.
 - **Real reading times.** Every article is fetched once and its words counted. If a page can't be measured (a paywall, a login wall, a page drawn by JavaScript), no time is shown rather than a guess.
 - **Read state.** Tick a read off and its link turns purple. Keyboard: `j` and `k` to move, `o` to open, `x` to mark read.
+- **A page per field.** Every field has its own address, like [/design/](https://rahulshendre.github.io/dailypull/design/) or [/medicine/](https://rahulshendre.github.io/dailypull/medicine/). It opens straight to that field's reads and has its own title in link previews, so it can be sent to a friend. After the first visit, the address bar shows your field's page.
+- **RSS for every field.** Follow a field in any feed reader at `/<field>/feed.xml` (for example [/space/feed.xml](https://rahulshendre.github.io/dailypull/space/feed.xml)), or every field at `/feed.xml`. Still no email.
 - **Light and dark themes.** Dark follows the system until the reader picks one.
-- **Small and fast.** Plain HTML, CSS and JavaScript: no framework, no build step, no third-party requests.
+- **Small and fast.** Plain HTML, CSS and JavaScript: no framework, no build step, no third-party requests. A reader downloads only their field's list, about 20 KB.
 
 ## Fields
 
@@ -91,7 +93,9 @@ No model decides anything. Every score comes from people.
  Reddit (optional)                  3. pick a varied list, 6 per topic at most
  Hacker News reposts (classics)     4. one classic per topic (classics.py)
                                     5. measure reading time (length.py)
-                                    6. write site/data/today.json
+                                    6. write site/data/today.json, one
+                                       list, page and feed per field
+                                       (publish.py)
 ```
 
 There is no server and no database. A scheduled GitHub Actions job runs the Python pipeline, which writes one JSON file of about 340 picks and 60 classics across every field (about 65 KB gzipped). The static page loads that file and filters it in the browser for the reader's topics. The list of links already shown is kept in the Actions cache between runs.
@@ -113,7 +117,7 @@ Requires Python 3.11 or newer.
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 
-python -m pipeline.build                  # writes site/data/today.json (about a minute)
+python -m pipeline.build                  # writes the lists, field pages and feeds (about two minutes)
 python -m http.server -d site 8000        # open http://localhost:8000
 ```
 
@@ -144,7 +148,7 @@ The daily workflow publishes `site/` to GitHub Pages with the official Pages act
 1. Settings > Pages > Source: **GitHub Actions** (free plans need a public repository).
 2. Actions > Daily build > **Run workflow** for the first list. After that it runs every day at 00:30 UTC.
 
-With a custom domain, the 404 page's links are adjusted automatically at deploy time.
+With a custom domain, the 404 page's links and the RSS feeds' addresses are adjusted automatically at deploy time. To add one, put the domain in Settings > Pages > Custom domain and point its DNS at GitHub Pages.
 
 GitHub Pages can't send custom response headers, so the page sets its Content-Security-Policy in a meta tag. To host elsewhere, publish the same `site/` folder: `site/vercel.json` (Vercel) and `site/_headers` (Netlify, Cloudflare Pages) add the full set of security headers.
 
@@ -177,6 +181,7 @@ pipeline/
   classics.py    Hacker News year-tagged reposts
   length.py      reading time from each article's own text
   build.py       runs the pipeline and writes site/data/today.json
+  publish.py     one list (data/<field>.json), page (<field>/) and RSS feed per field
 site/
   index.html     the page
   assets/        app.js, theme.js, style.css, favicon

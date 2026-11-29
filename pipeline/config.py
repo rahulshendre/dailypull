@@ -1,7 +1,15 @@
 """Static configuration: the fields and topics readers can choose, the sources we read and
 every ranking constant. Each field's topics, keywords and sources live in pipeline/fields.py."""
 
+import os
+
 from .fields import FIELDS
+
+# Where the site lives, for links in the RSS feeds. The daily workflow sets it from GitHub Pages,
+# so a custom domain needs no code change.
+SITE_URL = os.environ.get("DAILYPULL_SITE_URL") or "https://rahulshendre.github.io/dailypull/"
+if not SITE_URL.endswith("/"):
+    SITE_URL += "/"
 
 # Topic id -> label, over every field. Ids are unique across fields.
 TOPICS = {t: label for f in FIELDS for t, label in f["topics"].items()}

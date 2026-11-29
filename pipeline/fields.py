@@ -7,6 +7,7 @@ as they are, so readers' saved topics keep working.
 feeds:   (name, feed URL, topics the source usually covers[, quality prior 0-10, kind])
          The prior is a post's starting score (votes and editors' picks add to it). Experts who
          post rarely and well: 7. Company marketing and firehoses: 3 to 4.
+audience: who the field is for, as in "Daily Pull for designers" (page titles and feeds).
 editors: (name, feed URL, topics, style) for curated newsletters and link feeds. Every link an
          editor picked counts as a vote from a person. Styles: "issue" reads every link of an
          issue, "linkblog" takes the first outside link of each post, "links" takes each entry's
@@ -22,6 +23,7 @@ ENGINEERING = {
     "code": True,  # classics about code can land here
     "id": "engineering",
     "label": "Software engineer",
+    "audience": "software engineers",
     "note": "AI, web, backend, DevOps, security, systems",
     "topics": {
         "ai": "AI and coding agents",
@@ -162,6 +164,7 @@ DATA = {
     "code": True,  # classics about code can land here
     "id": "data",
     "label": "Data scientist or ML researcher",
+    "audience": "data scientists and ML researchers",
     "note": "Machine learning, data engineering, statistics, charts",
     "topics": {
         "ml": "Machine learning research",
@@ -227,6 +230,7 @@ DATA = {
 DESIGN = {
     "id": "design",
     "label": "Designer",
+    "audience": "designers",
     "note": "UX, graphic design, type, objects",
     "topics": {
         "ux": "UX and product design",
@@ -292,6 +296,7 @@ DESIGN = {
 PRODUCT = {
     "id": "product",
     "label": "Founder or product manager",
+    "audience": "founders and product managers",
     "note": "Startups, product, growth, strategy",
     "topics": {
         "startups": "Startups and founders",
@@ -349,6 +354,7 @@ PRODUCT = {
 MEDICINE = {
     "id": "medicine",
     "label": "Doctor, nurse or med student",
+    "audience": "doctors, nurses and med students",
     "note": "Clinical evidence, public health, mental health, drugs",
     "topics": {
         "clinical": "Clinical medicine and evidence",
@@ -430,6 +436,7 @@ MEDICINE = {
 SCIENCE = {
     "id": "science",
     "label": "Scientist or researcher",
+    "audience": "scientists and researchers",
     "note": "Biology, physics, climate, the brain",
     "topics": {
         "biology": "Biology and life",
@@ -529,6 +536,7 @@ SCIENCE = {
 SPACE = {
     "id": "space",
     "label": "Space and astronomy",
+    "audience": "space and astronomy fans",
     "note": "Rockets, telescopes, planets",
     "topics": {
         "spaceflight": "Rockets and spaceflight",
@@ -590,6 +598,7 @@ SPACE = {
 FINANCE = {
     "id": "finance",
     "label": "Finance or economics",
+    "audience": "people in finance and economics",
     "note": "Markets, economics, money, banking",
     "topics": {
         "markets": "Markets and investing",
@@ -700,6 +709,7 @@ FINANCE = {
 WRITING = {
     "id": "writing",
     "label": "Writer or journalist",
+    "audience": "writers and journalists",
     "note": "Craft, books, journalism, essays",
     "topics": {
         "craft": "Writing craft",
@@ -840,6 +850,7 @@ WRITING = {
 ARCHITECTURE = {
     "id": "architecture",
     "label": "Architect or urbanist",
+    "audience": "architects and urbanists",
     "note": "Buildings, cities, homes, transport",
     "topics": {
         "buildings": "Architecture and buildings",
@@ -962,6 +973,7 @@ ARCHITECTURE = {
 EDUCATION = {
     "id": "education",
     "label": "Teacher",
+    "audience": "teachers",
     "note": "Teaching, learning science, schools, universities",
     "topics": {
         "teaching": "Teaching practice",
@@ -1073,6 +1085,7 @@ EDUCATION = {
 FILM = {
     "id": "film",
     "label": "Filmmaker or video creator",
+    "audience": "filmmakers and video creators",
     "note": "Filmmaking, editing and VFX, YouTube, movies",
     "topics": {
         "filmmaking": "Filmmaking and cinematography",
@@ -1203,6 +1216,7 @@ GAMES = {
     "code": True,  # classics about code can land here
     "id": "games",
     "label": "Game developer",
+    "audience": "game developers",
     "note": "Game design, engines, art, the industry",
     "topics": {
         "gamedesign": "Game design",

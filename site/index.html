@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Daily Pull: a few good reads for your work, every day</title>
 <meta name="description" content="A few things worth reading today for engineers, designers, doctors, scientists, founders, writers and more. Ranked by people, not AI. No account, no email, no feed to scroll.">
@@ -13,6 +13,7 @@
 <meta property="og:title" content="Daily Pull">
 <meta property="og:description" content="A few good reads for your work, every day. Ranked by people, not AI. No account, no email, no noise.">
 <meta property="og:type" content="website">
+<link rel="alternate" type="application/rss+xml" title="Daily Pull" href="feed.xml">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script src="assets/theme.js"></script>
 <link rel="stylesheet" href="assets/style.css">
@@ -82,6 +83,7 @@
 
     <section id="view-today" hidden>
       <h1 class="date" id="today-date"></h1>
+      <p class="for" id="today-for" hidden></p>
       <p class="notice" id="notice" role="status" hidden></p>
       <ol class="reads" id="reads"></ol>
       <div class="empty" id="empty" hidden>
@@ -101,6 +103,7 @@
   <footer class="foot" id="foot">
     <p id="foot-sources">Ranked by people, not AI: votes on Hacker News, Lobsters, Tildes, GitHub and Mastodon, picks from newsletter editors, and hundreds of blogs, journals and magazines.</p>
     <p>No account, no email, no tracking. Your topics and what you've read stay in this browser.</p>
+    <p id="foot-feed" hidden></p>
     <p class="keys">Keys: <kbd>j</kbd> <kbd>k</kbd> move, <kbd>o</kbd> open, <kbd>x</kbd> mark read.</p>
   </footer>
 </div>

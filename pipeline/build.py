@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import classics, config, length, rank, sources
+from . import classics, config, length, publish, rank, sources
 from .fields import FIELDS
 
 log = logging.getLogger("dailypull")
@@ -174,6 +174,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default="site/data", type=Path)
     ap.add_argument("--history", default=".cache/history.json", type=Path)
+    ap.add_argument("--site", default="site", type=Path,
+                    help="where the field pages and feeds go; skipped when it has no index.html")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -198,6 +200,9 @@ def main(argv: list[str] | None = None) -> int:
     doc = assemble(selected, classic_picks, len(cands), status, now, minutes)
 
     write_json(args.out / "today.json", doc)
+    publish.write_field_data(doc, args.out)
+    if (args.site / "index.html").exists():
+        publish.write_site(doc, args.site, config.SITE_URL)
     save_history(args.history, history, [p["url"] for p in doc["picks"]], [c["url"] for c in doc["classics"]],
                  now.date())
     log.info("wrote %d picks and %d classics to %s", len(doc["picks"]), len(doc["classics"]),

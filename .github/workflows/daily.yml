@@ -36,10 +36,15 @@ jobs:
           key: history-${{ github.run_id }}
           restore-keys: history-
 
-      - name: Build today's list
+      - name: Read the Pages address
+        id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Build today's list, field pages and feeds
         env:
           REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
           REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+          DAILYPULL_SITE_URL: ${{ steps.pages.outputs.base_url }}/
         run: python -m pipeline.build
 
       - name: Save history
@@ -47,10 +52,6 @@ jobs:
         with:
           path: .cache/history.json
           key: history-${{ github.run_id }}
-
-      - name: Read the Pages base path
-        id: pages
-        uses: actions/configure-pages@v6
 
       # 404.html is served at any depth, so its links are absolute. On a project site
       # (user.github.io/dailypull) they need the /dailypull prefix; on a custom domain it is empty.

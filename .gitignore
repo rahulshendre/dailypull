@@ -7,3 +7,7 @@ site/data/
 *.tmp
 .DS_Store
 .env
+# written by the daily build: one page and feed per field, and the all-fields feed
+/site/*/index.html
+/site/*/feed.xml
+/site/feed.xml

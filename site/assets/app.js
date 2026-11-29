@@ -6,6 +6,7 @@
     {
       "id": "engineering",
       "label": "Software engineer",
+      "audience": "software engineers",
       "note": "AI, web, backend, DevOps, security, systems",
       "topics": {
         "ai": "AI and coding agents",
@@ -23,6 +24,7 @@
     {
       "id": "data",
       "label": "Data scientist or ML researcher",
+      "audience": "data scientists and ML researchers",
       "note": "Machine learning, data engineering, statistics, charts",
       "topics": {
         "ml": "Machine learning research",
@@ -34,6 +36,7 @@
     {
       "id": "design",
       "label": "Designer",
+      "audience": "designers",
       "note": "UX, graphic design, type, objects",
       "topics": {
         "ux": "UX and product design",
@@ -45,6 +48,7 @@
     {
       "id": "product",
       "label": "Founder or product manager",
+      "audience": "founders and product managers",
       "note": "Startups, product, growth, strategy",
       "topics": {
         "startups": "Startups and founders",
@@ -56,6 +60,7 @@
     {
       "id": "medicine",
       "label": "Doctor, nurse or med student",
+      "audience": "doctors, nurses and med students",
       "note": "Clinical evidence, public health, mental health, drugs",
       "topics": {
         "clinical": "Clinical medicine and evidence",
@@ -68,6 +73,7 @@
     {
       "id": "science",
       "label": "Scientist or researcher",
+      "audience": "scientists and researchers",
       "note": "Biology, physics, climate, the brain",
       "topics": {
         "biology": "Biology and life",
@@ -80,6 +86,7 @@
     {
       "id": "space",
       "label": "Space and astronomy",
+      "audience": "space and astronomy fans",
       "note": "Rockets, telescopes, planets",
       "topics": {
         "spaceflight": "Rockets and spaceflight",
@@ -90,6 +97,7 @@
     {
       "id": "finance",
       "label": "Finance or economics",
+      "audience": "people in finance and economics",
       "note": "Markets, economics, money, banking",
       "topics": {
         "markets": "Markets and investing",
@@ -101,6 +109,7 @@
     {
       "id": "writing",
       "label": "Writer or journalist",
+      "audience": "writers and journalists",
       "note": "Craft, books, journalism, essays",
       "topics": {
         "craft": "Writing craft",
@@ -112,6 +121,7 @@
     {
       "id": "architecture",
       "label": "Architect or urbanist",
+      "audience": "architects and urbanists",
       "note": "Buildings, cities, homes, transport",
       "topics": {
         "buildings": "Architecture and buildings",
@@ -123,6 +133,7 @@
     {
       "id": "education",
       "label": "Teacher",
+      "audience": "teachers",
       "note": "Teaching, learning science, schools, universities",
       "topics": {
         "teaching": "Teaching practice",
@@ -134,6 +145,7 @@
     {
       "id": "film",
       "label": "Filmmaker or video creator",
+      "audience": "filmmakers and video creators",
       "note": "Filmmaking, editing and VFX, YouTube, movies",
       "topics": {
         "filmmaking": "Filmmaking and cinematography",
@@ -145,6 +157,7 @@
     {
       "id": "games",
       "label": "Game developer",
+      "audience": "game developers",
       "note": "Game design, engines, art, the industry",
       "topics": {
         "gamedesign": "Game design",
@@ -162,7 +175,11 @@
   const PREFS_KEY = "dp.prefs.v1";
   const READ_KEY = "dp.read.v1";
   const THEME_KEY = "dp.theme.v1";  // also read by theme.js before the page paints
-  const DATA_URL = "data/today.json";
+  // The home page and every field page (/design/, /medicine/) resolve paths from the site root:
+  // field pages carry <base href="../">.
+  const ROOT = new URL(".", document.baseURI);
+  const PAGE_FIELD = FIELDS.some((f) => f.id === document.documentElement.dataset.field)
+    ? document.documentElement.dataset.field : null;
   const LATE_AFTER_MS = 3 * 60 * 60 * 1000;
   const KEEP_READ_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -188,7 +205,7 @@
     },
   };
 
-  let prefs = loadPrefs();
+  let prefs = pagePrefs(loadPrefs());
   let readMap = loadRead();
   let data = null;
   let extra = 0;
@@ -210,7 +227,24 @@
     };
   }
 
-  const fieldById = (id) => FIELDS.find((f) => f.id === id) || null;
+  function fieldById(id) {
+    return FIELDS.find((f) => f.id === id) || null;
+  }
+
+  function fieldUrl(id) {
+    return fieldById(id) ? new URL(`${id}/`, ROOT).href : ROOT.href;
+  }
+
+  // A field page shows its own field: the reader's saved topics when they are for this field,
+  // otherwise all of its topics. Nothing is saved until the reader changes something.
+  function pagePrefs(saved) {
+    if (!PAGE_FIELD || (saved && saved.field === PAGE_FIELD)) return saved;
+    return {
+      field: PAGE_FIELD,
+      topics: Object.keys(fieldById(PAGE_FIELD).topics),
+      count: saved ? saved.count : DEFAULT_AMOUNT,
+    };
+  }
 
   function loadRead() {
     const raw = store.get(READ_KEY, {});
@@ -269,11 +303,11 @@
     domain: typeof p.domain === "string" ? p.domain : "",
   });
 
-  async function fetchData() {
+  async function fetchJson(url) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 10000);
     try {
-      const res = await fetch(DATA_URL, { cache: "no-cache", signal: ctrl.signal });
+      const res = await fetch(url, { cache: "no-cache", signal: ctrl.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (!json || !Array.isArray(json.picks)) throw new Error("unexpected data");
@@ -285,10 +319,31 @@
     }
   }
 
+  const uniqueById = (items) => [...new Map(items.map((p) => [p.id, p])).values()];
+
+  // Only the files for the reader's fields (about 20 KB each). Every field, or a build without
+  // per-field files, falls back to the whole list.
+  async function fetchData(all) {
+    const whole = () => fetchJson(new URL("data/today.json", ROOT)).then((d) => ({ ...d, full: true }));
+    if (all || !prefs) return whole();
+    const ids = [...new Set(prefs.topics.map((t) => FIELD_OF[t]))];
+    try {
+      const parts = await Promise.all(ids.map((id) => fetchJson(new URL(`data/${id}.json`, ROOT))));
+      return {
+        ...parts[0],
+        picks: uniqueById(parts.flatMap((d) => d.picks)),
+        classics: uniqueById(parts.flatMap((d) => d.classics)),
+        full: false,
+      };
+    } catch {
+      return whole();
+    }
+  }
+
   async function load() {
     show("loading");
     try {
-      data = await fetchData();
+      data = await fetchData(showAll);
       renderToday();
     } catch {
       $("error-text").textContent = navigator.onLine === false
@@ -400,8 +455,13 @@
     const count = Number(document.querySelector('input[name="count"]:checked')?.value) || DEFAULT_AMOUNT;
     prefs = { field: draftField || FIELD_OF[topics[0]], topics, count };
     store.set(PREFS_KEY, prefs);
+    if (PAGE_FIELD && prefs.field !== PAGE_FIELD) {
+      window.location.assign(fieldUrl(prefs.field));  // another field lives at its own address
+      return;
+    }
     extra = 0;
     showAll = false;
+    data = null;  // the topics may span other fields' files
     route();
     $("main").focus();
   }
@@ -558,6 +618,16 @@
 
     const refresh = Date.parse(data.next_refresh_at);
     const time = Number.isNaN(refresh) ? "" : new Date(refresh).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const field = fieldById(prefs.field);
+    $("today-for").hidden = !field || showAll;
+    $("today-for").textContent = field ? `For ${field.audience}` : "";
+    const feed = $("foot-feed");
+    feed.hidden = !field;
+    if (field) {
+      feed.textContent = `Follow the reads for ${field.audience} in any feed reader: `;
+      feed.append(newTabLink("RSS feed", new URL(`${field.id}/feed.xml`, ROOT).href));
+      feed.append(document.createTextNode("."));
+    }
     $("foot-sources").textContent = `Ranked by people, not AI: votes on Hacker News, Lobsters, Tildes, GitHub and Mastodon, picks from newsletter editors, and ${data.source_count || "hundreds of"} sources in all.${time ? ` A new list arrives every day around ${time}.` : ""}`;
 
     const shown = list.children.length;
@@ -605,17 +675,35 @@
 
   // ---------- routing and events ----------
 
-  function route() {
-    if (!prefs) {
-      openFields();
-    } else if (!data) {
-      load();
-    } else {
-      renderToday();
+  // The address bar names what you see: a reader of one field gets that field's own page address
+  // (/design/), with no "#" anywhere. "Something else" stays on the home page.
+  function syncAddress() {
+    if (PAGE_FIELD || !prefs || !fieldById(prefs.field)) return;
+    // Relative links in <head> (icon, feed) would re-resolve against the new address.
+    document.querySelectorAll("link[href]").forEach((l) => l.setAttribute("href", l.href));
+    try {
+      window.history.replaceState(null, "", fieldUrl(prefs.field));
+    } catch {
+      /* some embedded views refuse it: the home page still works */
     }
   }
 
+  function route() {
+    if (!prefs) {
+      openFields();
+      return;
+    }
+    syncAddress();
+    if (!data) load();
+    else renderToday();
+  }
+
   function bind() {
+    document.querySelector(".mark").href = ROOT.href;
+    document.querySelector(".skip").addEventListener("click", (event) => {
+      event.preventDefault();
+      $("main").focus();
+    });
     $("setup-form").addEventListener("submit", saveSetup);
     $("theme-toggle").addEventListener("click", () => setTheme(currentTheme() === "dark" ? "light" : "dark"));
     darkQuery.addEventListener("change", paintThemeToggle);
@@ -629,7 +717,11 @@
     });
     $("edit-topics").addEventListener("click", () => openSetup(prefs.field, false));
     $("empty-edit").addEventListener("click", () => openSetup(prefs.field, false));
-    $("empty-all").addEventListener("click", () => { showAll = true; renderToday(); });
+    $("empty-all").addEventListener("click", () => {
+      showAll = true;
+      if (data && data.full) renderToday();
+      else load();
+    });
     $("retry").addEventListener("click", load);
     $("more").addEventListener("click", () => {
       const before = document.querySelectorAll("#reads .read").length;
@@ -692,7 +784,10 @@
 
     // Another tab changed topics or read state.
     window.addEventListener("storage", (event) => {
-      if (event.key === PREFS_KEY) prefs = loadPrefs();
+      if (event.key === PREFS_KEY) {
+        prefs = pagePrefs(loadPrefs());
+        data = null;
+      }
       if (event.key === READ_KEY) readMap = loadRead();
       if (event.key === THEME_KEY) {
         const theme = store.get(THEME_KEY, null);
