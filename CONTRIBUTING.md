@@ -7,14 +7,24 @@ Thanks for helping. Daily Pull stays useful only if its sources are good and its
 Open an issue with:
 
 - the name and the feed URL (RSS or Atom),
-- which topics it covers (see `TOPICS` in `pipeline/config.py`),
-- two or three recent posts that show why engineers should read it.
+- which field and topics it covers (see `pipeline/fields.py`),
+- two or three recent posts that show why people in that field should read it.
 
 Good sources post rarely and well, or are curated by a person. Company marketing, SEO content and general news are usually turned down.
 
 ## Report a bad pick
 
-If something on the page should not have been there (spam, an ad, politics, a dead link, the wrong topic), open an issue with the link and the date. Most fixes are a rule in `pipeline/config.py`.
+If something on the page should not have been there (spam, an ad, politics, a dead link, the wrong topic), open an issue with the link and the date. Most fixes are a keyword in `pipeline/fields.py` or a rule in `pipeline/config.py`.
+
+## Suggest a field
+
+A field needs at least eight sources that post every week, keywords for each topic, and ideally a community that votes (a Tildes group) or a curated newsletter. Copy one of the blocks in `pipeline/fields.py`, add it to `FIELDS`, and run the build to see what it picks:
+
+```bash
+python -m pipeline.build --out /tmp/dailypull --history /tmp/dailypull/history.json
+```
+
+The browser keeps its own copy of the field list in `site/assets/app.js`. A test fails until the two match.
 
 ## Code changes
 

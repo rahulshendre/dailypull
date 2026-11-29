@@ -45,7 +45,7 @@ def candidate(source, title, url, *, text="", points=0, comments=0, published=No
         "comments": int(comments or 0),
         "published": published,
         "discussion": discussion,
-        "hints": sorted({h for h in hints if h in config.TOPICS}),
+        "hints": list(dict.fromkeys(h for h in hints if h in config.TOPICS)),  # main topic first
         "kind": kind,
         "prior": prior,
         "votes": votes,                 # site -> points, only for voting sites
@@ -113,7 +113,8 @@ def parse_feed(name: str, body: str, hints, now: float | None = None, prior: flo
 ANCHOR_RE = re.compile(r'<a\s[^>]*?href="(https?://[^"]+)"[^>]*>(.*?)</a>', re.S | re.I)
 LINK_STOP_RE = re.compile(
     r"^(read|view)\b.*\b(web|browser|online|version|newsletter)\b|^view on |^read more|^click here|^permalink"
-    r"|unsubscribe|^subscribe|advertis|sponsor|join the discussion|^@", re.I)
+    r"|unsubscribe|^subscribe|\bsign up\b|advertis|sponsor|join the discussion|^@", re.I)
+SOURCE_SUFFIX_RE = re.compile(r"\s*\((?:[a-z0-9-]+\.)+[a-z]{2,}\)\s*$")  # "Story title. (wsj.com)"
 SPONSOR_AFTER_RE = re.compile(r"\bsponsor(ed)?\b", re.I)
 SPONSOR_BEFORE_RE = re.compile(r"\bour sponsor|\bsponsored by\b|\bmessage from\b", re.I)
 NOT_A_READ_RE = re.compile(r"github\.com/[^/]+/[^/]+/(pull|issues|commit|compare)/|\.(png|jpe?g|gif|webp)$", re.I)
@@ -128,12 +129,19 @@ def skip_link(url: str, own_host: str = "") -> bool:
     return bool(NOT_A_READ_RE.search(url))
 
 
+def anchor_title(raw: str) -> str:
+    """A link's text as a title. Link roundups end each one with its site: "Gold is back. (wsj.com)"."""
+    title = clean_text(raw, 200)
+    without = SOURCE_SUFFIX_RE.sub("", title)
+    return without.rstrip(" .") if without != title and without else title
+
+
 def extract_links(body: str, own_host: str = "") -> list[tuple[str, str, str]]:
     """The links an editor picked in one newsletter issue: (url, title, the editor's blurb).
 
     Only anchors with a real title count. Sponsor blocks, navigation and social links are skipped.
     """
-    anchors = [(m.start(), m.end(), html.unescape(m.group(1)), clean_text(m.group(2), 200))
+    anchors = [(m.start(), m.end(), html.unescape(m.group(1)), anchor_title(m.group(2)))
                for m in ANCHOR_RE.finditer(body or "")]
     # A real headline: long enough, starts like a title. "separate downloads" mid-sentence is not one.
     titled = [a for a in anchors if len(a[3]) >= 15]
@@ -156,13 +164,23 @@ def extract_links(body: str, own_host: str = "") -> list[tuple[str, str, str]]:
 
 
 def parse_editor(name: str, body: str, hints, style: str = "issue", now: float | None = None) -> list[dict]:
-    """Links from a curated newsletter's recent issues, each counted as one editor's pick."""
+    """Links from a curated newsletter's recent issues, each counted as one editor's pick.
+
+    style "issue" reads every link of an issue, "linkblog" the first outside link of each post,
+    and "links" each entry's own link (a feed where every entry is a picked link, like Sidebar)."""
     now = now or time.time()
     out = []
     for entry in feedparser.parse(body).entries:
         stamp = entry.get("published_parsed") or entry.get("updated_parsed")
         published = calendar.timegm(stamp) if stamp else None
         if published is None or now - published > config.EDITOR_MAX_AGE_DAYS * 86400:
+            continue
+        if style == "links":
+            url = entry.get("link", "")
+            if url.startswith("http") and not skip_link(url):
+                out.append(candidate(name, entry.get("title", ""), url, text=entry.get("summary", ""),
+                                     published=published, hints=hints, kind=guess_kind(url),
+                                     prior=config.EDITOR_PRIOR, editors=[name]))
             continue
         content = (entry.get("content") or [{}])[0].get("value") or entry.get("summary", "")
         links = extract_links(content, host_of(entry.get("link", "")))
@@ -213,6 +231,40 @@ def parse_reddit(sub: str, data: dict) -> list[dict]:
             text=post.get("selftext", ""), points=post.get("score"), comments=post.get("num_comments"),
             published=post.get("created_utc"), discussion=permalink,
             hints=config.SUBREDDIT_TOPICS.get(sub, []), kind="article" if is_link else "discussion",
+        ))
+    return out
+
+
+TILDES_VOTES_RE = re.compile(r"Votes:\s*(\d+)")
+TILDES_COMMENTS_RE = re.compile(r"Comments:\s*(\d+)")
+
+
+def parse_tildes(group: str, body: str, now: float | None = None) -> list[dict]:
+    """Link posts from one Tildes group's Atom feed. Votes and comments are in each entry's content.
+    Text posts (discussions, weekly threads) are skipped: their link is the thread itself."""
+    now = now or time.time()
+    hints = config.TILDES_GROUPS.get(group, [])
+    out = []
+    for entry in feedparser.parse(body).entries:
+        url = entry.get("link", "")
+        thread = entry.get("id", "")
+        if not url.startswith("http") or host_of(url) == "tildes.net":
+            continue
+        stamp = entry.get("updated_parsed") or entry.get("published_parsed")
+        published = calendar.timegm(stamp) if stamp else None
+        if published is None or now - published > config.MAX_AGE_HOURS * 3600:
+            continue
+        content = (entry.get("content") or [{}])[0].get("value") or entry.get("summary", "")
+        votes = TILDES_VOTES_RE.search(content)
+        comments = TILDES_COMMENTS_RE.search(content)
+        points = int(votes.group(1)) if votes else 0
+        if points < config.TILDES_MIN_VOTES:
+            continue
+        out.append(candidate(
+            "Tildes", entry.get("title", ""), url, points=points,
+            comments=int(comments.group(1)) if comments else 0, published=published,
+            discussion=thread if thread.startswith("https://tildes.net/") else None,
+            hints=hints, kind=guess_kind(url),
         ))
     return out
 
@@ -342,7 +394,7 @@ async def gather_all(timeout: float = 40.0, env: dict | None = None,
 
     env = os.environ if env is None else env
     status: dict = {}
-    limits = httpx.Limits(max_connections=16)
+    limits = httpx.Limits(max_connections=24)
     async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}, follow_redirects=True,
                                  timeout=timeout, limits=limits, transport=transport) as client:
         async def feed(spec):
@@ -361,9 +413,16 @@ async def gather_all(timeout: float = 40.0, env: dict | None = None,
         async def hn():
             # Stories from the last two days that people kept voting for, not just what is on top right now.
             since = int(time.time()) - config.HN_WINDOW_HOURS * 3600
-            url = ("https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=100"
+            url = (f"https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage={config.HN_MAX_STORIES}"
                    f"&numericFilters=created_at_i>{since},points>={config.HN_MIN_POINTS}")
             return parse_hn((await _get(client, url)).json())
+
+        tildes_turn = asyncio.Semaphore(2)  # a small non-profit site: a couple of requests at a time
+
+        async def tildes(group):
+            async with tildes_turn:
+                resp = await _get(client, f"https://tildes.net/~{group}/topics.atom")
+                return parse_tildes(group, resp.text)
 
         async def lobsters():
             return parse_lobsters((await _get(client, "https://lobste.rs/hottest.json")).json()[:25])
@@ -377,6 +436,7 @@ async def gather_all(timeout: float = 40.0, env: dict | None = None,
         jobs = [_run(status_key(spec[0], spec[1]), status, feed(spec)) for spec in config.FEEDS]
         jobs += [_run(spec[0], status, editor(spec)) for spec in config.EDITORS]
         jobs += [_run(f"Mastodon {i}", status, mastodon(i)) for i in config.MASTODON_INSTANCES]
+        jobs += [_run(f"Tildes ~{g}", status, tildes(g)) for g in config.TILDES_GROUPS]
         jobs += [
             _run("Hacker News", status, hn()),
             _run("Lobsters", status, lobsters()),

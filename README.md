@@ -4,11 +4,11 @@
 [![Daily build](https://github.com/rahulshendre/dailypull/actions/workflows/daily.yml/badge.svg)](https://github.com/rahulshendre/dailypull/actions/workflows/daily.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**A few things worth reading today, for engineers. Ranked by people, not AI.**
+**A few things worth reading today, for the work you do. Ranked by people, not AI.**
 
 **[rahulshendre.github.io/dailypull](https://rahulshendre.github.io/dailypull/)**
 
-Pick your topics and how many reads you want (1, 3 or 5). Every morning the page shows the best of what engineers upvoted, what newsletter editors picked and one classic that still holds up. No account, no email, no tracking, no feed to scroll. When you are done, you are done.
+Say what you do (engineer, designer, doctor, scientist, founder, writer, teacher and more), untick the topics you don't care about and pick how many reads you want (1, 3 or 5). Every morning the page shows the best of what people upvoted, what newsletter editors picked and one classic that still holds up. No account, no email, no tracking, no feed to scroll. When you are done, you are done.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
@@ -18,6 +18,7 @@ Pick your topics and how many reads you want (1, 3 or 5). Every morning the page
 ## Contents
 
 - [Features](#features)
+- [Fields](#fields)
 - [How a link earns its place](#how-a-link-earns-its-place)
 - [Architecture](#architecture)
 - [Privacy](#privacy)
@@ -33,7 +34,7 @@ Pick your topics and how many reads you want (1, 3 or 5). Every morning the page
 
 ## Features
 
-- **10 topics:** AI and coding agents, web and frontend, backend and databases, DevOps and SRE, Kubernetes and cloud native, security, Linux and systems, programming languages, open source, career and craft.
+- **13 fields, 59 topics.** The first screen asks what you do. Your field's topics start ticked, and you can add topics from any other field.
 - **1, 3 or 5 reads a day.** With 3 or 5, one of them is a classic.
 - **Every read says why it is there**, in plain facts: "1,285 points on Hacker News, 38 votes on Lobsters, picked by SRE Weekly".
 - **Nothing repeats.** A link shown in the last 14 days is not shown again, and each classic appears only once.
@@ -42,37 +43,60 @@ Pick your topics and how many reads you want (1, 3 or 5). Every morning the page
 - **Light and dark themes.** Dark follows the system until the reader picks one.
 - **Small and fast.** Plain HTML, CSS and JavaScript: no framework, no build step, no third-party requests.
 
+## Fields
+
+| Field | Topics |
+|---|---|
+| Software engineer | AI and coding agents, web and frontend, backend and databases, DevOps and SRE, Kubernetes and cloud native, security, Linux and systems, programming languages, open source, career and craft |
+| Data scientist or ML researcher | Machine learning research, data engineering and analytics, statistics and data science, data visualization |
+| Designer | UX and product design, graphic design and branding, typography, industrial design and objects |
+| Founder or product manager | Startups and founders, product management, growth and marketing, tech business and strategy |
+| Doctor, nurse or med student | Clinical medicine and evidence, public health, mental health and psychiatry, drugs and biotech, life in medicine |
+| Scientist or researcher | Biology and life; physics, chemistry and math; climate and environment; mind and brain; how science works |
+| Space and astronomy | Rockets and spaceflight, astronomy and the universe, planets and exploration |
+| Finance or economics | Markets and investing, economics, personal finance, banking and fintech |
+| Writer or journalist | Writing craft, books and publishing, journalism and media, ideas and essays |
+| Architect or urbanist | Architecture and buildings, cities and urbanism, homes and interiors, transport and transit |
+| Teacher | Teaching practice, how people learn, schools and education, universities |
+| Filmmaker or video creator | Filmmaking and cinematography; editing, VFX and animation; YouTube and creators; movies and TV |
+| Game developer | Game design, game programming and engines, game art, the games industry |
+
+"Something else" shows every field's topics with none ticked.
+
+Each field reads its own sources: medical journals and emergency medicine blogs for doctors, NASA, ESA and spaceflight reporters for space, the Nielsen Norman Group and type blogs for designers, and so on. Fields share the crowds: a story that Hacker News or Tildes voted up lands in every field its title belongs to.
+
 ## How a link earns its place
 
 No model decides anything. Every score comes from people.
 
-- **Votes, compared within each site.** A story is ranked against the other stories on its own site that day, so the top of Lobsters ties with the top of Hacker News. Hacker News stories come from the last 48 hours with at least 60 points: reads that held up, not what is on top this minute.
+- **Votes, compared within each site.** A story is ranked against the other stories on its own site that day, so the top of Lobsters ties with the top of Hacker News. Hacker News stories come from the last 48 hours with at least 60 points: reads that held up, not what is on top this minute. [Tildes](https://tildes.net), a small non-profit community, adds votes for science, space, health, design, finance, games, film, books and more, one group at a time.
 - **Agreement.** The same link on Hacker News and Lobsters, or in two newsletters, or on an expert's blog and Hacker News, gets a bonus for every extra independent place.
-- **Editors' picks.** Every link in the latest issue of hand-curated newsletters (SRE Weekly, Golang Weekly, This Week in Rust, PyCoder's Weekly, Import AI and others) counts as a vote from a human editor. Sponsor blocks and click trackers are stripped.
-- **Expert blogs** (Julia Evans, Dan Luu, Brendan Gregg, Charity Majors and others) start high because they post rarely and well. Company marketing and firehoses (Medium tags, general news) start low.
-- **News is not a read.** Stories from general news and consumer tech sites (BBC, The Verge and others) need a vote on Hacker News or Lobsters or an editor's pick to get in, and even then they start lower.
-- **Noise rules.** Politics, hiring threads, sponsor posts and non-English posts are dropped. Clickbait titles and flame wars (far more comments than votes) are pushed down. Old blog posts slowly sink. Each extra pick from the same source costs a little, so no single site floods the list.
+- **Editors' picks.** Every link in the latest issue of hand-curated newsletters (SRE Weekly, Golang Weekly, This Week in Rust, Import AI, Sidebar for designers, Abnormal Returns for finance and others) counts as a vote from a human editor. Sponsor blocks and click trackers are stripped.
+- **Expert blogs** (Julia Evans, Brendan Gregg, Nielsen Norman Group, Derek Lowe, Quanta Magazine, Human Transit and others) start high because they post rarely and well. Company marketing and firehoses (Medium tags, trade news, general news) start low.
+- **Topics stay in their field.** Topics come from words in the title. A source that names its topics keeps its posts inside its own field, so a medical journal's "novel agents" never shows up under AI agents.
+- **News is not a read.** Stories from general news and consumer tech sites (BBC, The Verge and others) need a vote on Hacker News, Lobsters or Tildes or an editor's pick to get in, and even then they start lower.
+- **Noise rules.** Politics, hiring threads, sponsor posts, shopping deals, journal corrections and non-English posts are dropped. Clickbait titles and flame wars (far more comments than votes) are pushed down. Old blog posts slowly sink. Each extra pick from the same source in a field costs a little, so no single site floods a list. A topic with nothing good enough that day shows fewer reads rather than filler.
 
-**Classics.** On Hacker News, a repost of an old article gets its year in the title, like "Choose Boring Technology (2015)". If people still upvote it years later, it held up. The build collects those (about 6,000 posts), merges reposts of the same link and offers one per topic each day.
+**Classics.** On Hacker News, a repost of an old article gets its year in the title, like "Choose Boring Technology (2015)". If people still upvote it years later, it held up. The build collects those (about 6,000 posts), merges reposts of the same link and offers one per topic each day, from "Typography of Alien" for designers to "I went to 50 different dentists" for doctors. A classic about code stays in the fields about code.
 
 ## Architecture
 
 ```
  public sources                     once a day (GitHub Actions, 00:30 UTC)           GitHub Pages
  ──────────────                     ──────────────────────────────────────           ────────────
- Hacker News, Lobsters,             pipeline/build.py                                site/
+ Hacker News, Lobsters, Tildes,     pipeline/build.py                                site/
  GitHub Trending, DEV, Mastodon     1. fetch everything (sources.py)        ──▶      index.html + app.js
- 10 newsletter editors      ──▶     2. score: votes per site, agreement,             data/today.json
- 70+ blogs and news feeds              noise rules (rank.py)
+ 12 newsletter editors      ──▶     2. score: votes per site, agreement,             data/today.json
+ 250+ blogs, journals, magazines       noise rules (rank.py)
  Reddit (optional)                  3. pick a varied list, 6 per topic at most
  Hacker News reposts (classics)     4. one classic per topic (classics.py)
                                     5. measure reading time (length.py)
                                     6. write site/data/today.json
 ```
 
-There is no server and no database. A scheduled GitHub Actions job runs the Python pipeline, which writes one JSON file of about 50 picks and 10 classics. The static page loads that file and filters it in the browser for the reader's topics. The list of links already shown is kept in the Actions cache between runs.
+There is no server and no database. A scheduled GitHub Actions job runs the Python pipeline, which writes one JSON file of about 300 picks and 60 classics across every field. The static page loads that file and filters it in the browser for the reader's topics. The list of links already shown is kept in the Actions cache between runs.
 
-The pipeline fetches about 90 sources concurrently with a timeout on each. Its only dependencies are `httpx` and `feedparser`.
+The pipeline fetches about 280 sources concurrently with a timeout on each, in under two minutes. Its only dependencies are `httpx` and `feedparser`.
 
 ## Privacy
 
@@ -101,10 +125,15 @@ No API keys are needed. One optional pair of repository secrets (Settings > Secr
 |---|---|
 | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | Adds 16 subreddits through Reddit's official API. Create a "script" app at reddit.com/prefs/apps. Reddit blocks anonymous access. |
 
-Sources and ranking are tuned in `pipeline/config.py`:
+Fields and their sources live in `pipeline/fields.py`, one block per field:
 
-- `FEEDS`: blogs and news. Each entry is `(name, feed_url, [topics], prior, kind)`. `prior` (0 to 10) is where its posts start: 7 for experts who post rarely, 3 to 4 for firehoses.
-- `EDITORS`: curated newsletters whose links count as editors' picks.
+- `topics` and `keywords`: what a reader can pick, and the title words that place a story under each topic.
+- `feeds`: blogs, journals and magazines. Each entry is `(name, feed_url, [topics], prior, kind)`. `prior` (0 to 10) is where its posts start: 7 for experts who post rarely, 3 to 4 for firehoses.
+- `editors`: curated newsletters whose links count as editors' picks.
+- `tildes`: the Tildes groups the field reads, with the topics their link posts belong to.
+
+The ranking is tuned in `pipeline/config.py`:
+
 - `VOTE_SCALE`, `AGREEMENT_BONUS`, the penalties, `GENERAL_NEWS` and the noise word lists: the whole ranking, in one place.
 - `REFRESH_UTC`: when the page tells readers the next list arrives. Keep it in sync with the cron in `.github/workflows/daily.yml`.
 
@@ -134,13 +163,14 @@ python -m pytest                     # unit and browser tests
 PW_CHANNEL=chrome python -m pytest   # use installed Chrome instead of a downloaded Chromium
 ```
 
-The unit tests cover parsing every source, editor-link extraction (sponsors, trackers, navigation), scoring, agreement, noise rules, general news, topic tagging, selection, classics, reading time and the build. The browser tests (Playwright) cover first-visit setup, topic filtering, the classic slot, read state across reloads, show more, changing topics, the empty, error and late states, keyboard shortcuts, blocked storage, unsafe links, themes and the mobile layout. CI runs both on every push and pull request.
+The unit tests cover parsing every source, editor-link extraction (sponsors, trackers, navigation), scoring, agreement, noise rules, general news, topic tagging inside fields, selection, classics, reading time and the build. The browser tests (Playwright) cover the first-visit field and topic steps, topics from other fields, preferences saved before fields existed, topic filtering, the classic slot, read state across reloads, show more, changing topics, the empty, error and late states, keyboard shortcuts, blocked storage, unsafe links, themes and the mobile layout. CI runs both on every push and pull request.
 
 ## Project layout
 
 ```
 pipeline/
-  config.py      sources, topics and every ranking constant
+  fields.py      every field: topics, keywords, feeds, editors, Tildes groups
+  config.py      community sources and every ranking constant
   sources.py     fetchers and parsers for each source, editor-link extraction
   rank.py        filtering, topic tagging, scoring and selection
   classics.py    Hacker News year-tagged reposts
@@ -158,7 +188,7 @@ tests/           unit tests, Playwright browser tests, fixtures
 
 ## Contributing
 
-The most useful contribution is a source: a blog, newsletter or community that keeps publishing things engineers should read. See [CONTRIBUTING.md](CONTRIBUTING.md).
+The most useful contribution is a source: a blog, journal, newsletter or community that keeps publishing things people in a field should read. A whole new field is welcome too. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Security
 

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+
+    <title>~games - Tildes</title>
+    <id>https://tildes.net/~games/topics.atom</id>
+    <link rel="self" href="https://tildes.net/~games/topics.atom" />
+    <updated>2026-11-29T15:25:43Z</updated>
+
+
+        <entry>
+            <title><![CDATA[fransley2/MoonX360: Moonlight streaming for PC games and applications on Xbox 360]]></title>
+            <id>https://tildes.net/~games/1x3q/fransley2_moonx360_moonlight_streaming_for_pc_games_and_applications_on_xbox_360</id>
+                <link rel="alternate" href="https://github.com/fransley2/MoonX360"/>
+            <content type="html"><![CDATA[
+                    <p>Link URL: <a href="https://github.com/fransley2/MoonX360">https://github.com/fransley2/MoonX360</a></p>
+                <p>Comments URL: <a href="https://tildes.net/~games/1x3q/fransley2_moonx360_moonlight_streaming_for_pc_games_and_applications_on_xbox_360">https://tildes.net/~games/1x3q/fransley2_moonx360_moonlight_streaming_for_pc_games_and_applications_on_xbox_360</a></p>
+                <p>Votes: 6</p>
+                <p>Comments: 0</p>
+            ]]></content>
+            <author><name>moocow1452</name></author>
+                <updated>2026-11-29T02:21:11Z</updated>
+        </entry>
+<entry>
+            <title><![CDATA[Runescape hack (email, hashed passwords, auth tokens taken)]]></title>
+            <id>https://tildes.net/~games/1x3n/runescape_hack_email_hashed_passwords_auth_tokens_taken</id>
+                <link rel="alternate" href="https://secure.runescape.com/m=news/a=97/november-28-downtime"/>
+            <content type="html"><![CDATA[
+                    <p>Link URL: <a href="https://secure.runescape.com/m=news/a=97/november-28-downtime">https://secure.runescape.com/m=news/a=97/november-28-downtime</a></p>
+                <p>Comments URL: <a href="https://tildes.net/~games/1x3n/runescape_hack_email_hashed_passwords_auth_tokens_taken">https://tildes.net/~games/1x3n/runescape_hack_email_hashed_passwords_auth_tokens_taken</a></p>
+                <p>Votes: 19</p>
+                <p>Comments: 7</p>
+            ]]></content>
+            <author><name>phoenixrises</name></author>
+                <updated>2026-11-28T21:17:45Z</updated>
+        </entry>
+<entry>
+            <title><![CDATA[The Steam Frame sixty days later]]></title>
+            <id>https://tildes.net/~games/1x31/the_steam_frame_sixty_days_later</id>
+                <link rel="alternate" href="https://www.youtube.com/watch?v=426flZXd9w8"/>
+            <content type="html"><![CDATA[
+                    <p>Link URL: <a href="https://www.youtube.com/watch?v=426flZXd9w8">https://www.youtube.com/watch?v=426flZXd9w8</a></p>
+                <p>Comments URL: <a href="https://tildes.net/~games/1x31/the_steam_frame_sixty_days_later">https://tildes.net/~games/1x31/the_steam_frame_sixty_days_later</a></p>
+                <p>Votes: 23</p>
+                <p>Comments: 14</p>
+            ]]></content>
+            <author><name>pete_the_paper_boat</name></author>
+                <updated>2026-11-27T17:57:03Z</updated>
+        </entry>
+<entry>
+            <title><![CDATA[Save Point: A game deal roundup for the week of November 29]]></title>
+            <id>https://tildes.net/~games/1x3r/save_point_a_game_deal_roundup_for_the_week_of_november_29</id>
+                <link rel="alternate" href="https://tildes.net/~games/1x3r/save_point_a_game_deal_roundup_for_the_week_of_november_29"/>
+            <content type="html"><![CDATA[
+                    <p>Add awesome game deals to this topic as they come up over the course of the week!</p>
+<p>Alternately, ask about a given game deal if you want the community’s opinions: e.g. “What games from this bundle are most worth my attention?”</p>
+<p><strong>Rules:</strong></p>
+<ul>
+<li>No grey market sales</li>
+<li>No affiliate links</li>
+</ul>
+<p>If posting a sale, it is strongly encouraged that you share why you think the available game/games are worthwhile.</p>
+<hr>
+<p><a href="https://tildes.net/~games?tag=save_point">All previous Save Point topics</a></p>
+<p>If you don’t want to see threads in this series, add <code>save point</code> to your <a href="https://tildes.net/settings/filters">personal tag filters</a>.</p>
+
+                    <hr/>
+                <p>Comments URL: <a href="https://tildes.net/~games/1x3r/save_point_a_game_deal_roundup_for_the_week_of_november_29">https://tildes.net/~games/1x3r/save_point_a_game_deal_roundup_for_the_week_of_november_29</a></p>
+                <p>Votes: 3</p>
+                <p>Comments: 0</p>
+            ]]></content>
+            <author><name>Tildes</name></author>
+                <updated>2026-11-29T03:00:02Z</updated>
+        </entry>
+</feed>

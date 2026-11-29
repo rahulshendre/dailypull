@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from pipeline import build, classics, config, length, sources
+from pipeline.fields import FIELDS
 
 ROOT = Path(__file__).resolve().parent.parent
 WORDS = ["Kubernetes upgrade", "Postgres vacuum", "LLM agents", "Linux kernel", "Rust compiler",
@@ -58,6 +59,8 @@ def test_build_writes_valid_page_data(tmp_path, fake_sources):
     assert doc["version"] == 2
     assert doc["source_count"] == 2
     assert doc["topics"] == config.TOPICS
+    assert [f["id"] for f in doc["fields"]] == [f["id"] for f in FIELDS]
+    assert all(set(f["topics"]) <= set(config.TOPICS) for f in doc["fields"])
     assert 10 <= len(doc["picks"]) <= config.MAX_PICKS
     scores = [p["score"] for p in doc["picks"]]
     assert scores == sorted(scores, reverse=True)
@@ -149,11 +152,21 @@ def test_history_drops_old_entries(tmp_path):
     assert set(saved["classics"]) == {"https://classic.example", "https://another.example"}
 
 
-def test_frontend_topics_match_pipeline():
+def test_frontend_fields_match_pipeline():
     js = (ROOT / "site" / "assets" / "app.js").read_text()
-    block = re.search(r"const TOPICS = \{(.*?)\};", js, re.S).group(1)
-    pairs = dict(re.findall(r'(\w+): "([^"]+)"', block))
-    assert pairs == config.TOPICS
+    block = re.search(r"/\* fields:start \*/(.*?)/\* fields:end \*/", js, re.S).group(1)
+    assert json.loads(block) == [{k: f[k] for k in ("id", "label", "note", "topics")} for f in FIELDS]
+
+
+def test_fields_are_well_formed():
+    assert sum(len(f["topics"]) for f in FIELDS) == len(config.TOPICS)  # topic ids unique across fields
+    assert len({f["id"] for f in FIELDS}) == len(FIELDS)
+    for f in FIELDS:
+        assert f["label"] and f["note"] and len(f["topics"]) >= 3, f["id"]
+        assert set(f["keywords"]) == set(f["topics"]), f["id"]
+        assert len(f["feeds"]) >= 8, f["id"]
+        for topics in f["tildes"].values():
+            assert set(topics) <= set(config.TOPICS), f["id"]
 
 
 def test_excerpt_drops_links_boilerplate_and_newsletter_intros():

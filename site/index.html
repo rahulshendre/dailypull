@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Daily Pull: a few good reads for engineers, every day</title>
-<meta name="description" content="A few things worth reading today in the topics you pick. Ranked by people, not AI. No account, no email, no feed to scroll.">
+<title>Daily Pull: a few good reads for your work, every day</title>
+<meta name="description" content="A few things worth reading today for engineers, designers, doctors, scientists, founders, writers and more. Ranked by people, not AI. No account, no email, no feed to scroll.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Daily Pull">
-<meta property="og:description" content="A few good reads for engineers, every day. Ranked by people, not AI. No account, no email, no noise.">
+<meta property="og:description" content="A few good reads for your work, every day. Ranked by people, not AI. No account, no email, no noise.">
 <meta property="og:type" content="website">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script src="assets/theme.js"></script>
@@ -43,13 +43,28 @@
       <button class="primary" id="retry" type="button">Try again</button>
     </section>
 
+    <section id="view-field" hidden>
+      <h1 class="setup-title">What do you do?</h1>
+      <p class="lede">Pick the closest one. Every day you get a few things worth reading for it: what people upvoted, what newsletter editors picked, and one classic that still holds up.</p>
+      <ul class="fields" id="field-list"></ul>
+      <p class="fine">No account, no email. Your choice stays in this browser.</p>
+      <div class="setup-actions" id="field-actions">
+        <button class="text-button" type="button" id="field-cancel" hidden>Cancel</button>
+      </div>
+    </section>
+
     <section id="view-setup" hidden>
       <form id="setup-form" novalidate>
+        <p class="crumb"><span id="setup-field"></span> <button class="text-button" type="button" id="change-field">Change</button></p>
         <h1 class="setup-title">What do you want to read about?</h1>
-        <p class="lede">Pick a few topics. Each day you get only the best reads in them: what engineers upvoted, what newsletter editors picked, and one classic that still holds up.</p>
+        <p class="lede">Untick what you don't care about. Each day you get only the best reads in the rest.</p>
         <fieldset class="topics">
           <legend class="visually-hidden">Topics</legend>
-          <div class="topic-grid" id="topic-grid"></div>
+          <div id="topic-grid"></div>
+          <details class="more-fields" id="more-fields">
+            <summary>Add topics from other fields</summary>
+            <div id="other-fields"></div>
+          </details>
         </fieldset>
         <fieldset class="amount">
           <legend>How many reads a day?</legend>
@@ -72,7 +87,7 @@
       <div class="empty" id="empty" hidden>
         <p>Nothing in your topics made the cut today.</p>
         <div class="empty-actions">
-          <button class="primary" type="button" id="empty-all">Show today's best from every topic</button>
+          <button class="primary" type="button" id="empty-all">Show today's best from every field</button>
           <button class="text-button" type="button" id="empty-edit">Change topics</button>
         </div>
       </div>
@@ -84,7 +99,7 @@
   </main>
 
   <footer class="foot" id="foot">
-    <p id="foot-sources">Ranked by people, not AI: votes on Hacker News, Lobsters, GitHub and Mastodon, picks from newsletter editors, and dozens of engineering blogs.</p>
+    <p id="foot-sources">Ranked by people, not AI: votes on Hacker News, Lobsters, Tildes, GitHub and Mastodon, picks from newsletter editors, and hundreds of blogs, journals and magazines.</p>
     <p>No account, no email, no tracking. Your topics and what you've read stay in this browser.</p>
     <p class="keys">Keys: <kbd>j</kbd> <kbd>k</kbd> move, <kbd>o</kbd> open, <kbd>x</kbd> mark read.</p>
   </footer>

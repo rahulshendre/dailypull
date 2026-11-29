@@ -1,4 +1,4 @@
-"""Rank candidates without AI.
+"""Rank candidates without AI, for every field.
 
 A link's score comes from people, not a model:
 - votes, compared within each site (top of Lobsters ties with top of Hacker News),
@@ -25,6 +25,7 @@ def _words(words) -> re.Pattern:
 
 
 _TOPIC_PATTERNS = {topic: _words(words) for topic, words in config.KEYWORDS.items()}
+CODE_FIELDS = {f["id"] for f in config.FIELDS if f.get("code")}
 _CRAFT = _words(config.CLASSIC_CRAFT_WORDS)
 _POLITICS = _words(config.POLITICS)
 _NOISE = re.compile("|".join(config.NOISE_TITLES), re.I)
@@ -40,6 +41,7 @@ VOTE_LABELS = [  # in the order they are shown
     ("Hacker News", "{n} points on Hacker News"),
     ("Lobsters", "{n} votes on Lobsters"),
     ("Reddit", "{n} upvotes on Reddit"),
+    ("Tildes", "{n} votes on Tildes"),
     ("Mastodon", "shared by {n} people on Mastodon"),
     ("GitHub Trending", "{n} stars today on GitHub"),
     ("DEV", "{n} reactions on DEV"),
@@ -48,9 +50,12 @@ VOTE_LABELS = [  # in the order they are shown
 
 # ---------- topics ----------
 
-def keyword_hits(text: str) -> dict[str, int]:
+def keyword_hits(text: str, fields: set[str] | None = None) -> dict[str, int]:
+    """Keyword matches per topic. With `fields`, only topics in those fields count."""
     hits = {}
     for topic, pattern in _TOPIC_PATTERNS.items():
+        if fields and config.FIELD_OF[topic] not in fields:
+            continue
         n = len(pattern.findall(text or ""))
         if n:
             hits[topic] = n
@@ -72,17 +77,30 @@ def topics_for(c: dict) -> list[str]:
     """Up to three topics: title keywords first, then the human tags of the source, then the body.
 
     The body only counts with two or more hits, so one stray word ("deployment of satellites")
-    does not put a story under DevOps.
+    does not put a story under DevOps. A source that names its topics keeps the story inside the
+    fields of those topics: a medical journal's "novel agents" is not about AI.
     """
-    title, body = keyword_hits(c["title"]), keyword_hits(c.get("text", ""))
+    hints = [h for h in c.get("hints", []) if h in config.FIELD_OF]
+    fields = {config.FIELD_OF[h] for h in hints} or None
+    title, body = keyword_hits(c["title"], fields), keyword_hits(c.get("text", ""), fields)
     weight = {t: 2 * n + body.get(t, 0) for t, n in title.items()}
     from_title = _order(weight)
     from_body = _order({t: n for t, n in body.items() if n >= 2 and t not in weight})
-    return list(dict.fromkeys(from_title + list(c.get("hints", [])) + from_body))[:3]
+    # Hints from other fields only widen where keywords may point ("Quanta" may write about Mars);
+    # a story no keyword placed falls back to the source's own field.
+    own = [h for h in hints if config.FIELD_OF[h] == config.FIELD_OF[hints[0]]]
+    if from_title and own and all(config.FIELD_OF[t] != config.FIELD_OF[own[0]] for t in from_title):
+        own = []  # a science magazine's rocket story is about space, not biology
+    return list(dict.fromkeys(from_title + own + from_body))[:3]
 
 
 def classic_topics(title: str) -> list[str]:
+    """Topics for a classic. One about code ("... Functional Programming") stays in fields about code,
+    so a professor's programming guide never lands under Universities."""
     topics = keyword_topics(title)
+    about_code = bool(_CRAFT.search(title)) or any(config.FIELD_OF[t] == "engineering" for t in topics)
+    if about_code:
+        topics = [t for t in topics if config.FIELD_OF[t] in CODE_FIELDS]
     if _CRAFT.search(title) and "career" not in topics:
         topics.append("career")
     return topics
@@ -106,14 +124,14 @@ def is_general_news(url: str) -> bool:
     return any(host == d or host.endswith("." + d) for d in config.GENERAL_NEWS)
 
 
-def engineers_vouched(c: dict) -> bool:
-    """Engineers voted for it on Hacker News or Lobsters, or a newsletter editor picked it."""
-    return bool(c["editors"]) or any(c["votes"].get(site, 0) > 0 for site in config.ENGINEER_VOTES)
+def people_vouched(c: dict) -> bool:
+    """People voted for it on Hacker News, Lobsters or Tildes, or a newsletter editor picked it."""
+    return bool(c["editors"]) or any(c["votes"].get(site, 0) > 0 for site in config.VOUCHING_VOTES)
 
 
 def keep(c: dict) -> bool:
     title = c["title"]
-    if is_general_news(c["url"]) and not engineers_vouched(c):
+    if is_general_news(c["url"]) and not people_vouched(c):
         return False
     return (len(title) >= 8 and not _POLITICS.search(title) and not _NOISE.search(title)
             and is_english(c))
@@ -169,21 +187,27 @@ def signals(c: dict) -> list[str]:
 # ---------- selection ----------
 
 def select(cands: list[dict], per_topic: int = config.PICKS_PER_TOPIC,
-           max_total: int = config.MAX_PICKS) -> list[dict]:
-    """Best first, but each extra pick from the same source costs a little, and no topic gets more
-    than `per_topic` picks as its main topic. Returns [{"cand", "topics", "score"}], best first."""
+           max_total: int = config.MAX_PICKS, min_score: float = config.MIN_PICK_SCORE) -> list[dict]:
+    """Best first, but each extra pick from the same source within a field costs a little, no topic
+    gets more than `per_topic` picks as its main topic, and nothing under `min_score` gets in.
+    Returns [{"cand", "topics", "score"}], best first."""
     pool = [(c, t) for c in cands if (t := topics_for(c))]
     picks, per_topic_n, per_source = [], defaultdict(int), defaultdict(int)
 
+    def source_key(item):
+        return item[0]["source"], config.FIELD_OF[item[1][0]]
+
     def effective(item):
-        return item[0]["score"] - config.SOURCE_PENALTY * per_source[item[0]["source"]]
+        return item[0]["score"] - config.SOURCE_PENALTY * per_source[source_key(item)]
 
     while pool and len(picks) < max_total:
         best = max(range(len(pool)), key=lambda k: effective(pool[k]))
         c, topics = pool.pop(best)
+        if effective((c, topics)) < min_score:
+            break  # the best left is not good enough, so nothing after it is either
         if per_topic_n[topics[0]] >= per_topic:
             continue
         picks.append({"cand": c, "topics": topics, "score": round(effective((c, topics)), 2)})
         per_topic_n[topics[0]] += 1
-        per_source[c["source"]] += 1
+        per_source[source_key((c, topics))] += 1
     return picks

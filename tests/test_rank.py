@@ -38,6 +38,23 @@ def test_hints_more_places_agree_on_come_first():
     assert rank.topics_for(merged)[0] == "web"
 
 
+def test_a_fields_own_source_keeps_its_posts_in_that_field():
+    assert rank.topics_for(cand("Novel agents for resistant hypertension", hints=["clinical"])) == ["clinical"]
+    assert "ai" in rank.topics_for(cand("Novel agents for resistant hypertension"))  # no source tags: any field
+
+
+def test_hints_from_other_fields_only_widen_where_keywords_point():
+    science = ["physics", "biology", "astronomy"]  # a science magazine that also covers space
+    assert rank.topics_for(cand("A new map of the Martian surface", hints=science)) == ["planetary"]
+    assert rank.topics_for(cand("Notes from the lab", hints=science)) == ["physics", "biology"]
+
+
+def test_classics_about_code_stay_in_fields_about_code():
+    topics = rank.classic_topics("Professor Frisby's Mostly Adequate Guide to Functional Programming")
+    assert "highered" not in topics and "career" in topics
+    assert rank.classic_topics("If the moon were only 1 pixel") == ["planetary"]
+
+
 def test_classic_topics_include_craft_essays():
     assert "career" in rank.classic_topics("Things every programmer should know about time")
     assert rank.classic_topics("Let's build a simple database") == ["backend"]
@@ -124,6 +141,22 @@ def test_select_caps_topics_and_varies_sources():
     assert [p["cand"]["source"] for p in picks[:3]] != ["Hacker News"] * 3
 
 
+def test_source_penalty_counts_within_a_field():
+    rust = [cand(f"Rust compiler notes {n}", source="Hacker News") for n in range(3)]
+    space = cand("Starship flight test recap", source="Hacker News")
+    for c in rust + [space]:
+        c["score"] = 9.0
+    picks = rank.select(rust + [space])
+    assert next(p for p in picks if p["topics"][0] == "spaceflight")["score"] == 9.0
+    assert sorted(p["score"] for p in picks if p["topics"][0] == "languages") == [7.4, 8.2, 9.0]
+
+
+def test_nothing_under_the_floor_gets_in():
+    good, weak = cand("Rust compiler notes"), cand("Rust borrow checker tips")
+    good["score"], weak["score"] = 6.0, 1.0
+    assert [p["cand"] for p in rank.select([good, weak])] == [good]
+
+
 def test_select_skips_items_without_a_topic():
     c = cand("Cornwall market news")
     c["base"], c["score"] = 9.0, 9.0
@@ -132,7 +165,7 @@ def test_select_skips_items_without_a_topic():
 
 # ---------- general news ----------
 
-def test_general_news_needs_engineers_to_vouch_for_it():
+def test_general_news_needs_people_to_vouch_for_it():
     bbc = cand("Christmas market cancels bookings after AI backlash", source="Mastodon",
                url="https://www.bbc.co.uk/news/articles/x1")
     bbc["votes"] = {"Mastodon": 93}
@@ -146,6 +179,9 @@ def test_general_news_needs_engineers_to_vouch_for_it():
                   editors=["SRE Weekly"])
     assert rank.keep(edited)
 
+    tildes = cand("Coral bleaching reversed in a lab", source="Tildes", points=25, url="https://www.bbc.com/x")
+    assert rank.keep(tildes)
+
 
 def test_general_news_starts_lower():
     blog = cand("Kubernetes upgrade notes", url="https://example.com/k8s", prior=6.0)
@@ -156,5 +192,10 @@ def test_general_news_starts_lower():
 
 def test_sponsor_posts_are_dropped():
     assert not rank.keep(cand("Sponsor: AnyPost"))
+    assert not rank.keep(cand("Grab the Best Black Friday Deals on 3D Tools"))
+    assert not rank.keep(cand("How Busan deals with stairs #daypass #busan"))
+    assert not rank.keep(cand("Correction: Trial of semaglutide in adolescents"))
+    assert not rank.keep(cand("Midweek Movie Free Talk"))
+    assert rank.keep(cand("Writing a C# and F# interop layer"))
     assert not rank.keep(cand("[Sponsored] Try our database"))
     assert rank.keep(cand("Sponsorship models in open source"))

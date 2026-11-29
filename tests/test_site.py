@@ -116,7 +116,12 @@ def page(browser, site):
     ctx.close()
 
 
-def setup(page, topics=("AI and coding agents",), amount="3"):
+def setup(page, topics=("AI and coding agents",), amount="3", field="engineering"):
+    """First visit: pick a field, keep only `topics` ticked, pick an amount."""
+    page.wait_for_selector("#view-field:not([hidden])")
+    page.click(f".field-pick[data-field='{field}']")
+    page.wait_for_selector("#view-setup:not([hidden])")
+    page.evaluate("document.querySelectorAll('input[name=topic]').forEach((i) => { i.checked = false; })")
     for t in topics:
         page.click(f"label.topic:has-text('{t}')")
     page.click(f"#amount label:has-text('{amount}')")
@@ -128,15 +133,66 @@ def titles(page):
     return page.locator("#reads .read h2 a").all_inner_texts()
 
 
-def test_first_visit_asks_for_topics_and_validates(page, site):
+def test_first_visit_asks_what_you_do_then_ticks_that_fields_topics(page, site):
     page.goto(site.url)
+    page.wait_for_selector("#view-field:not([hidden])")
+    assert page.locator(".field-pick").count() == 14  # 13 fields and "Something else"
+    assert page.locator("#field-cancel").is_hidden()
+    page.click(".field-pick[data-field='design']")
     page.wait_for_selector("#view-setup:not([hidden])")
-    assert page.locator("label.topic").count() == len(TOPICS)
+    assert page.inner_text("#setup-field") == "Designer"
+    grid = page.locator("#topic-grid input[name=topic]")
+    assert grid.count() == 4 and all(grid.nth(i).is_checked() for i in range(4))
+    assert page.locator("#more-fields").get_attribute("open") is None
+    assert page.locator("#other-fields input[name=topic]:checked").count() == 0
+    page.click("#change-field")
+    page.wait_for_selector("#view-field:not([hidden])")
+    page.click(".field-pick[data-field='engineering']")
+    assert page.locator("#topic-grid input[name=topic]:checked").count() == len(TOPICS)
+    assert page.errors == []
+
+
+def test_setup_needs_at_least_one_topic(page, site):
+    page.goto(site.url)
+    page.click(".field-pick[data-field='space']")
+    page.evaluate("document.querySelectorAll('input[name=topic]').forEach((i) => { i.checked = false; })")
     page.click("#setup-save")
     assert page.locator("#setup-error").is_visible()
-    page.click("label.topic:has-text('Security')")
+    page.click("label.topic:has-text('Planets and exploration')")
     assert page.locator("#setup-error").is_hidden()
-    assert page.errors == []
+
+
+def test_topics_from_other_fields_can_be_added(page, site):
+    page.goto(site.url)
+    setup(page, topics=("DevOps and SRE",))
+    page.click("#edit-topics")
+    page.click("#more-fields summary")
+    page.click("#other-fields label.topic:has-text('Typography')")
+    page.click("#setup-save")
+    page.wait_for_selector("#view-today:not([hidden])")
+    prefs = page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1'))")
+    assert prefs == {"field": "engineering", "topics": ["devops", "type"], "count": 3}
+    page.click("#edit-topics")
+    assert page.locator("#more-fields").get_attribute("open") is not None
+
+
+def test_something_else_lists_every_field(page, site):
+    page.goto(site.url)
+    page.click(".field-pick[data-field='all']")
+    assert page.inner_text("#setup-field") == "Every field"
+    assert page.locator("#topic-grid legend").count() == 13
+    assert page.locator("input[name=topic]:checked").count() == 0
+    assert page.locator("#more-fields").is_hidden()
+
+
+def test_topics_saved_before_fields_existed_still_work(page, site):
+    page.goto(site.url)
+    page.evaluate("localStorage.setItem('dp.prefs.v1', JSON.stringify({topics: ['ai'], count: 3}))")
+    page.reload()
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert titles(page) == ["AI read 0", "AI read 1", "AI read 2"]
+    page.click("#edit-topics")
+    assert page.inner_text("#setup-field") == "Software engineer"
 
 
 def test_shows_best_reads_for_chosen_topics(page, site):
@@ -191,6 +247,18 @@ def test_show_more_adds_the_next_batch(page, site):
     page.click("#more")
     assert titles(page) == [f"AI read {n}" for n in range(6)]
     assert page.locator("#more").is_hidden()
+
+
+def test_change_field_and_cancel_keeps_topics(page, site):
+    page.goto(site.url)
+    setup(page)
+    page.click("#edit-topics")
+    page.click("#change-field")
+    page.wait_for_selector("#view-field:not([hidden])")
+    assert page.locator("#field-cancel").is_visible()
+    page.click("#field-cancel")
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert titles(page) == ["AI read 0", "AI read 1", "AI read 2"]
 
 
 def test_change_topics_and_cancel(page, site):
@@ -263,7 +331,7 @@ def test_reading_time_shows_only_when_measured(page, site):
 def test_error_state_and_retry(page, site):
     (site.root / "data" / "today.json").unlink()
     page.goto(site.url)
-    page.click("label.topic:has-text('AI and coding agents')")
+    page.click(".field-pick[data-field='engineering']")
     page.click("#setup-save")
     page.wait_for_selector("#view-error:not([hidden])")
     site.write(make_data())
@@ -335,7 +403,7 @@ def test_dark_system_theme_is_followed_until_the_reader_picks(browser, site):
     ctx = browser.new_context(color_scheme="dark")
     pg = ctx.new_page()
     pg.goto(site.url)
-    pg.wait_for_selector("#view-setup:not([hidden])")
+    pg.wait_for_selector("#view-field:not([hidden])")
     assert pg.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)"
     assert pg.inner_text("#theme-toggle") == "Light"
     ctx.close()

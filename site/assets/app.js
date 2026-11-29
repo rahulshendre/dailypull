@@ -1,19 +1,162 @@
 "use strict";
 
 (() => {
-  // Keep in sync with pipeline/config.py TOPICS (a test checks this).
-  const TOPICS = {
-    ai: "AI and coding agents",
-    web: "Web and frontend",
-    backend: "Backend and databases",
-    devops: "DevOps and SRE",
-    cloud: "Kubernetes and cloud native",
-    security: "Security",
-    systems: "Linux and systems",
-    languages: "Programming languages",
-    oss: "Open source",
-    career: "Career and craft",
-  };
+  // Keep in sync with pipeline/fields.py (a test checks this). Plain JSON between the markers.
+  const FIELDS = /* fields:start */ [
+    {
+      "id": "engineering",
+      "label": "Software engineer",
+      "note": "AI, web, backend, DevOps, security, systems",
+      "topics": {
+        "ai": "AI and coding agents",
+        "web": "Web and frontend",
+        "backend": "Backend and databases",
+        "devops": "DevOps and SRE",
+        "cloud": "Kubernetes and cloud native",
+        "security": "Security",
+        "systems": "Linux and systems",
+        "languages": "Programming languages",
+        "oss": "Open source",
+        "career": "Career and craft"
+      }
+    },
+    {
+      "id": "data",
+      "label": "Data scientist or ML researcher",
+      "note": "Machine learning, data engineering, statistics, charts",
+      "topics": {
+        "ml": "Machine learning research",
+        "dataeng": "Data engineering and analytics",
+        "stats": "Statistics and data science",
+        "dataviz": "Data visualization"
+      }
+    },
+    {
+      "id": "design",
+      "label": "Designer",
+      "note": "UX, graphic design, type, objects",
+      "topics": {
+        "ux": "UX and product design",
+        "visual": "Graphic design and branding",
+        "type": "Typography",
+        "objects": "Industrial design and objects"
+      }
+    },
+    {
+      "id": "product",
+      "label": "Founder or product manager",
+      "note": "Startups, product, growth, strategy",
+      "topics": {
+        "startups": "Startups and founders",
+        "product": "Product management",
+        "growth": "Growth and marketing",
+        "strategy": "Tech business and strategy"
+      }
+    },
+    {
+      "id": "medicine",
+      "label": "Doctor, nurse or med student",
+      "note": "Clinical evidence, public health, mental health, drugs",
+      "topics": {
+        "clinical": "Clinical medicine and evidence",
+        "publichealth": "Public health",
+        "mentalhealth": "Mental health and psychiatry",
+        "biotech": "Drugs and biotech",
+        "medlife": "Life in medicine"
+      }
+    },
+    {
+      "id": "science",
+      "label": "Scientist or researcher",
+      "note": "Biology, physics, climate, the brain",
+      "topics": {
+        "biology": "Biology and life",
+        "physics": "Physics, chemistry and math",
+        "climate": "Climate and environment",
+        "brain": "Mind and brain",
+        "research": "How science works"
+      }
+    },
+    {
+      "id": "space",
+      "label": "Space and astronomy",
+      "note": "Rockets, telescopes, planets",
+      "topics": {
+        "spaceflight": "Rockets and spaceflight",
+        "astronomy": "Astronomy and the universe",
+        "planetary": "Planets and exploration"
+      }
+    },
+    {
+      "id": "finance",
+      "label": "Finance or economics",
+      "note": "Markets, economics, money, banking",
+      "topics": {
+        "markets": "Markets and investing",
+        "economics": "Economics",
+        "money": "Personal finance",
+        "banking": "Banking and fintech"
+      }
+    },
+    {
+      "id": "writing",
+      "label": "Writer or journalist",
+      "note": "Craft, books, journalism, essays",
+      "topics": {
+        "craft": "Writing craft",
+        "books": "Books and publishing",
+        "journalism": "Journalism and media",
+        "essays": "Ideas and essays"
+      }
+    },
+    {
+      "id": "architecture",
+      "label": "Architect or urbanist",
+      "note": "Buildings, cities, homes, transport",
+      "topics": {
+        "buildings": "Architecture and buildings",
+        "cities": "Cities and urbanism",
+        "homes": "Homes and interiors",
+        "transport": "Transport and transit"
+      }
+    },
+    {
+      "id": "education",
+      "label": "Teacher",
+      "note": "Teaching, learning science, schools, universities",
+      "topics": {
+        "teaching": "Teaching practice",
+        "learning": "How people learn",
+        "schools": "Schools and education",
+        "highered": "Universities"
+      }
+    },
+    {
+      "id": "film",
+      "label": "Filmmaker or video creator",
+      "note": "Filmmaking, editing and VFX, YouTube, movies",
+      "topics": {
+        "filmmaking": "Filmmaking and cinematography",
+        "post": "Editing, VFX and animation",
+        "creators": "YouTube and creators",
+        "screen": "Movies and TV"
+      }
+    },
+    {
+      "id": "games",
+      "label": "Game developer",
+      "note": "Game design, engines, art, the industry",
+      "topics": {
+        "gamedesign": "Game design",
+        "gamedev": "Game programming and engines",
+        "gameart": "Game art",
+        "gamebiz": "The games industry"
+      }
+    }
+  ] /* fields:end */;
+  const TOPICS = Object.assign({}, ...FIELDS.map((f) => f.topics));
+  const FIELD_OF = Object.fromEntries(FIELDS.flatMap((f) => Object.keys(f.topics).map((t) => [t, f.id])));
+  const EVERYTHING = "all";  // "Something else": pick from every field
   const AMOUNTS = [1, 3, 5];
   const DEFAULT_AMOUNT = 3;
   const PREFS_KEY = "dp.prefs.v1";
@@ -24,7 +167,7 @@
   const KEEP_READ_MS = 30 * 24 * 60 * 60 * 1000;
 
   const $ = (id) => document.getElementById(id);
-  const VIEWS = ["loading", "error", "setup", "today"];
+  const VIEWS = ["loading", "error", "field", "setup", "today"];
 
   // Storage that keeps working in memory when localStorage is blocked or full.
   const store = {
@@ -50,14 +193,24 @@
   let data = null;
   let extra = 0;
   let showAll = false;
+  let draftField = null;  // the field whose topics the setup form shows
 
+  // Saved before fields existed: {topics, count} with engineering topics. The field is then
+  // the one the first topic belongs to.
   function loadPrefs() {
     const p = store.get(PREFS_KEY, null);
     if (!p || !Array.isArray(p.topics)) return null;
     const topics = p.topics.filter((t) => Object.hasOwn(TOPICS, t));
     if (!topics.length) return null;
-    return { topics, count: AMOUNTS.includes(p.count) ? p.count : DEFAULT_AMOUNT };
+    const known = p.field === EVERYTHING || FIELDS.some((f) => f.id === p.field);
+    return {
+      field: known ? p.field : FIELD_OF[topics[0]],
+      topics,
+      count: AMOUNTS.includes(p.count) ? p.count : DEFAULT_AMOUNT,
+    };
   }
+
+  const fieldById = (id) => FIELDS.find((f) => f.id === id) || null;
 
   function loadRead() {
     const raw = store.get(READ_KEY, {});
@@ -79,6 +232,7 @@
   function show(name) {
     for (const v of VIEWS) $(`view-${v}`).hidden = v !== name;
     $("edit-topics").hidden = name !== "today";
+    window.scrollTo(0, 0);
   }
 
   function el(tag, className, text) {
@@ -144,20 +298,52 @@
     }
   }
 
-  // ---------- setup ----------
+  // ---------- first visit: what do you do? ----------
 
-  function buildSetup() {
-    const grid = $("topic-grid");
-    grid.textContent = "";
-    for (const [id, label] of Object.entries(TOPICS)) {
-      const row = el("label", "topic");
-      const input = el("input");
-      input.type = "checkbox";
-      input.name = "topic";
-      input.value = id;
-      row.append(input, document.createTextNode(label));
-      grid.append(row);
+  function buildFields() {
+    const list = $("field-list");
+    list.textContent = "";
+    const choices = [...FIELDS, { id: EVERYTHING, label: "Something else", note: "Pick topics from every field" }];
+    for (const f of choices) {
+      const li = el("li");
+      const button = el("button", "field-pick");
+      button.type = "button";
+      button.dataset.field = f.id;
+      button.append(el("span", "field-name", f.label), el("span", "field-note", f.note));
+      li.append(button);
+      list.append(li);
     }
+  }
+
+  function openFields() {
+    $("field-cancel").hidden = !prefs;
+    document.title = "What do you do? Daily Pull";
+    show("field");
+  }
+
+  // ---------- topics ----------
+
+  function topicBox(id, label, checked) {
+    const row = el("label", "topic");
+    const input = el("input");
+    input.type = "checkbox";
+    input.name = "topic";
+    input.value = id;
+    input.checked = checked;
+    row.append(input, document.createTextNode(label));
+    return row;
+  }
+
+  function topicGroup(field, chosen, withLegend) {
+    const group = el("fieldset", "topic-group");
+    if (withLegend) group.append(el("legend", "", field.label));
+    const grid = el("div", "topic-grid");
+    for (const [id, label] of Object.entries(field.topics)) grid.append(topicBox(id, label, chosen.has(id)));
+    group.append(grid);
+    return group;
+  }
+
+  function buildAmount() {
     const amount = $("amount");
     amount.textContent = "";
     for (const n of AMOUNTS) {
@@ -171,10 +357,31 @@
     }
   }
 
-  function openSetup() {
-    const current = prefs || { topics: [], count: DEFAULT_AMOUNT };
-    document.querySelectorAll('input[name="topic"]').forEach((i) => { i.checked = current.topics.includes(i.value); });
-    document.querySelectorAll('input[name="count"]').forEach((i) => { i.checked = Number(i.value) === current.count; });
+  // `fresh`: the reader just picked this field, so all of its topics start ticked.
+  function openSetup(fieldId, fresh) {
+    draftField = fieldId;
+    const field = fieldById(fieldId);
+    const keep = prefs && !fresh ? prefs.topics : [];
+    const chosen = new Set(field && fresh ? [...keep, ...Object.keys(field.topics)] : keep);
+
+    const grid = $("topic-grid");
+    const others = $("other-fields");
+    grid.textContent = "";
+    others.textContent = "";
+    if (field) {
+      grid.append(topicGroup(field, chosen, false));
+      for (const f of FIELDS) if (f !== field) others.append(topicGroup(f, chosen, true));
+      $("more-fields").open = FIELDS.some((f) => f !== field && Object.keys(f.topics).some((t) => chosen.has(t)));
+      $("more-fields").hidden = false;
+      $("setup-field").textContent = field.label;
+    } else {
+      for (const f of FIELDS) grid.append(topicGroup(f, chosen, true));
+      $("more-fields").hidden = true;
+      $("setup-field").textContent = "Every field";
+    }
+
+    const count = prefs ? prefs.count : DEFAULT_AMOUNT;
+    document.querySelectorAll('input[name="count"]').forEach((i) => { i.checked = Number(i.value) === count; });
     $("setup-error").hidden = true;
     $("setup-cancel").hidden = !prefs;
     $("setup-save").textContent = prefs ? "Save topics" : "Show my reads";
@@ -191,7 +398,7 @@
       return;
     }
     const count = Number(document.querySelector('input[name="count"]:checked')?.value) || DEFAULT_AMOUNT;
-    prefs = { topics, count };
+    prefs = { field: draftField || FIELD_OF[topics[0]], topics, count };
     store.set(PREFS_KEY, prefs);
     extra = 0;
     showAll = false;
@@ -330,7 +537,7 @@
       notice.textContent = `Today's list is running late, so these are the picks from ${formatDate(data.date)}. A new list should be here soon.`;
       notice.hidden = false;
     } else if (showAll) {
-      notice.textContent = "Showing today's best from every topic. Your topics are unchanged.";
+      notice.textContent = "Showing today's best from every field. Your topics are unchanged.";
       notice.hidden = false;
     } else {
       notice.hidden = true;
@@ -351,7 +558,7 @@
 
     const refresh = Date.parse(data.next_refresh_at);
     const time = Number.isNaN(refresh) ? "" : new Date(refresh).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    $("foot-sources").textContent = `Ranked by people, not AI: votes on Hacker News, Lobsters, GitHub and Mastodon, picks from newsletter editors, and ${data.source_count || "dozens of"} sources in all.${time ? ` A new list arrives every day around ${time}.` : ""}`;
+    $("foot-sources").textContent = `Ranked by people, not AI: votes on Hacker News, Lobsters, Tildes, GitHub and Mastodon, picks from newsletter editors, and ${data.source_count || "hundreds of"} sources in all.${time ? ` A new list arrives every day around ${time}.` : ""}`;
 
     const shown = list.children.length;
     document.title = `${shown} ${shown === 1 ? "read" : "reads"} today: Daily Pull`;
@@ -400,7 +607,7 @@
 
   function route() {
     if (!prefs) {
-      openSetup();
+      openFields();
     } else if (!data) {
       load();
     } else {
@@ -412,10 +619,16 @@
     $("setup-form").addEventListener("submit", saveSetup);
     $("theme-toggle").addEventListener("click", () => setTheme(currentTheme() === "dark" ? "light" : "dark"));
     darkQuery.addEventListener("change", paintThemeToggle);
-    $("topic-grid").addEventListener("change", () => { $("setup-error").hidden = true; });
+    $("setup-form").addEventListener("change", () => { $("setup-error").hidden = true; });
     $("setup-cancel").addEventListener("click", () => route());
-    $("edit-topics").addEventListener("click", openSetup);
-    $("empty-edit").addEventListener("click", openSetup);
+    $("field-cancel").addEventListener("click", () => route());
+    $("change-field").addEventListener("click", openFields);
+    $("field-list").addEventListener("click", (event) => {
+      const button = event.target.closest(".field-pick");
+      if (button) openSetup(button.dataset.field, !prefs || button.dataset.field !== prefs.field);
+    });
+    $("edit-topics").addEventListener("click", () => openSetup(prefs.field, false));
+    $("empty-edit").addEventListener("click", () => openSetup(prefs.field, false));
     $("empty-all").addEventListener("click", () => { showAll = true; renderToday(); });
     $("retry").addEventListener("click", load);
     $("more").addEventListener("click", () => {
@@ -490,7 +703,8 @@
     });
   }
 
-  buildSetup();
+  buildFields();
+  buildAmount();
   paintThemeToggle();
   bind();
   route();

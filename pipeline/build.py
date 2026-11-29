@@ -21,6 +21,7 @@ import time
 from pathlib import Path
 
 from . import classics, config, length, rank, sources
+from .fields import FIELDS
 
 log = logging.getLogger("dailypull")
 
@@ -151,6 +152,7 @@ def assemble(selected: list[dict], classic_picks: list[dict], considered: int, s
         "considered": considered,
         "source_count": len(ok_sources),
         "topics": config.TOPICS,
+        "fields": [{"id": f["id"], "label": f["label"], "topics": list(f["topics"])} for f in FIELDS],
         "picks": [pick_item(s, minutes) for s in selected],
         "classics": [classic_item(c, minutes) for c in classic_picks],
     }

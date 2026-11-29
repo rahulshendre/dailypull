@@ -48,6 +48,10 @@ def test_parse_feed_ignores_unknown_topic_hints():
     assert sources.parse_feed("Blog", RSS, ["web", "nope"], now=NOW)[0]["hints"] == ["web"]
 
 
+def test_hints_keep_their_order_so_the_main_topic_comes_first():
+    assert sources.parse_feed("Psyche", RSS, ["mentalhealth", "brain"], now=NOW)[0]["hints"] == ["mentalhealth", "brain"]
+
+
 def test_parse_hn_real_fixture():
     items = sources.parse_hn(load("hn.json"))
     assert len(items) == 3
@@ -148,7 +152,7 @@ def test_every_configured_editor_is_well_formed():
     for name, url, hints, style in config.EDITORS:
         assert url.startswith("https://"), name
         assert set(hints) <= set(config.TOPICS), name
-        assert style in ("issue", "linkblog"), name
+        assert style in ("issue", "linkblog", "links"), name
 
 
 def test_status_keys_are_unique():
@@ -220,6 +224,39 @@ def test_parse_editor_marks_each_link_as_an_editors_pick():
     assert len(sources.parse_editor("Simon", _rss(ISSUE), [], style="linkblog", now=NOW)) == 1
 
 
+def test_parse_editor_links_style_takes_each_entry_link():
+    body = ("<rss version='2.0'><channel><title>Sidebar</title>"
+            "<item><title>The judge used to be the user</title><link>https://uxdesign.cc/judge</link>"
+            "<pubDate>Wed, 25 Nov 2026 10:00:00 GMT</pubDate></item>"
+            "<item><title>A social post</title><link>https://twitter.com/x/status/1</link>"
+            "<pubDate>Wed, 25 Nov 2026 10:00:00 GMT</pubDate></item></channel></rss>")
+    items = sources.parse_editor("Sidebar", body, ["ux"], style="links", now=NOW)
+    assert [(i["title"], i["url"], i["editors"]) for i in items] == [
+        ("The judge used to be the user", "https://uxdesign.cc/judge", ["Sidebar"])]
+
+
+def test_extract_links_drops_the_source_in_brackets():
+    body = '<p><a href="https://www.wsj.com/x">China now dominates EV manufacturing. (wsj.com)</a> More.</p>'
+    assert sources.extract_links(body)[0][1] == "China now dominates EV manufacturing"
+    body = '<p><a href="https://example.com/r">Version Three Is Out (v1.2.3)</a></p>'
+    assert sources.extract_links(body)[0][1] == "Version Three Is Out (v1.2.3)"
+
+
+def test_parse_tildes_real_fixture():
+    body = (FIX / "tildes.atom").read_text()
+    now = calendar.timegm((2026, 11, 29, 12, 0, 0))
+    items = sources.parse_tildes("games", body, now=now)
+    assert [i["title"] for i in items] == ["fransley2/MoonX360: Moonlight streaming for PC games and applications on Xbox 360",
+                                           "Runescape hack (email, hashed passwords, auth tokens taken)",
+                                           "The Steam Frame sixty days later"]
+    assert all("Save Point" not in i["title"] for i in items)  # a text post: its link is the thread
+    assert items[0]["votes"] == {"Tildes": 6} and items[0]["kind"] == "repo"
+    assert items[2]["kind"] == "video" and items[2]["points"] == 23
+    assert all(i["discussion"].startswith("https://tildes.net/~games/") for i in items)
+    assert all(i["hints"] == config.TILDES_GROUPS["games"] for i in items)
+    assert sources.parse_tildes("games", body, now=now + 30 * 86400) == []  # too old
+
+
 def test_resolve_redirects_follows_click_trackers():
     def handler(request: httpx.Request) -> httpx.Response:
         targets = {"/link/2/rss": "https://antonz.org/probabilistic/", "/link/9/rss": "https://twitter.com/x"}
@@ -254,4 +291,5 @@ def test_gather_all_survives_broken_sources():
     assert status["Hacker News"] == "ok 3"
     assert status["Lobsters"].startswith("error")
     assert status["SRE Weekly"].startswith("error")
+    assert status["Tildes ~games"].startswith("error")
     assert status["Reddit"].startswith("skipped")

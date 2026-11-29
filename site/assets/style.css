@@ -109,6 +109,21 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .lede { color: var(--muted); margin: 0 0 24px; }
 .topics { margin-bottom: 24px; }
 .topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 16px; }
+.topic-group legend { font-weight: bold; padding: 0; margin: 16px 0 2px; }
+.more-fields { margin-top: 16px; }
+.more-fields summary { cursor: pointer; color: var(--link); text-decoration: underline; min-height: 32px; }
+.crumb { margin: 0 0 4px; color: var(--muted); font-size: 15px; }
+.crumb .text-button { min-height: 32px; }
+
+/* What do you do? A plain directory of links, one click each. */
+.fields { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0 24px; }
+.field-pick {
+  display: block; width: 100%; padding: 8px 0; border: 0; background: none; cursor: pointer;
+  text-align: left; font: inherit; color: var(--fg);
+}
+.field-name { display: block; color: var(--link); text-decoration: underline; font-size: 18px; }
+.field-note { display: block; color: var(--muted); font-size: 14px; }
+.field-pick:hover .field-name { text-decoration-thickness: 2px; }
 .topic { position: relative; display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
 .topic input, .segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 
