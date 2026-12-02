@@ -73,7 +73,7 @@ PER_HOST = 4              # requests to one site at a time
 MAX_CANDIDATES = 3000     # best candidates kept after scoring
 MIN_CANDIDATES = 100      # fewer than this means sources are broken: fail instead of publishing junk
 HISTORY_DAYS = 14         # a link shown in the last N days is not shown again
-REFRESH_UTC = (0, 30)     # the daily workflow runs at 00:30 UTC
+REFRESH_UTC = (0, 17)     # first daily try (cron "17 */3 * * *" in daily.yml)
 
 # ---------- editors' picks ----------
 # Hand-curated newsletters and link feeds. Every link an editor picked is a vote from a person.

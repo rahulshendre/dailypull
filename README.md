@@ -84,7 +84,7 @@ No model decides anything. Every score comes from people.
 ## Architecture
 
 ```
- public sources                     once a day (GitHub Actions, 00:30 UTC)           GitHub Pages
+ public sources                     once a day (GitHub Actions, from 00:17 UTC)      GitHub Pages
  ──────────────                     ──────────────────────────────────────           ────────────
  Hacker News, Lobsters, Tildes,     pipeline/build.py                                site/
  GitHub Trending, DEV, Mastodon     1. fetch everything (sources.py)        ──▶      index.html + app.js
@@ -139,14 +139,14 @@ Fields and their sources live in `pipeline/fields.py`, one block per field:
 The ranking is tuned in `pipeline/config.py`:
 
 - `VOTE_SCALE`, `AGREEMENT_BONUS`, the penalties, `GENERAL_NEWS` and the noise word lists: the whole ranking, in one place.
-- `REFRESH_UTC`: when the page tells readers the next list arrives. Keep it in sync with the cron in `.github/workflows/daily.yml`.
+- `REFRESH_UTC`: when the page tells readers the next list arrives. It must match the first try of the cron in `.github/workflows/daily.yml`, and a test checks that.
 
 ## Deployment
 
 The daily workflow publishes `site/` to GitHub Pages with the official Pages actions. No host tokens or secrets are involved.
 
 1. Settings > Pages > Source: **GitHub Actions** (free plans need a public repository).
-2. Actions > Daily build > **Run workflow** for the first list. After that it runs every day at 00:30 UTC.
+2. Actions > Daily build > **Run workflow** for the first list. After that the build is tried every three hours from 00:17 UTC. GitHub delays scheduled runs under load and sometimes drops them, so each try first checks whether today's list is already live and stops if it is. **Run workflow** always builds.
 
 With a custom domain, the 404 page's links and the RSS feeds' addresses are adjusted automatically at deploy time. To add one, put the domain in Settings > Pages > Custom domain and point its DNS at GitHub Pages.
 

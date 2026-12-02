@@ -171,10 +171,17 @@ def test_rerun_on_the_same_day_replaces_that_days_list(tmp_path):
                                                                 "classics": {}}
 
 
-def test_next_refresh_is_next_0030_utc():
+def test_next_refresh_is_next_first_try_utc():
     utc = dt.timezone.utc
-    assert build.next_refresh(dt.datetime(2026, 11, 25, 19, 0, tzinfo=utc)) == dt.datetime(2026, 11, 26, 0, 30, tzinfo=utc)
-    assert build.next_refresh(dt.datetime(2026, 11, 26, 0, 10, tzinfo=utc)) == dt.datetime(2026, 11, 26, 0, 30, tzinfo=utc)
+    assert build.next_refresh(dt.datetime(2026, 11, 25, 19, 0, tzinfo=utc)) == dt.datetime(2026, 11, 26, 0, 17, tzinfo=utc)
+    assert build.next_refresh(dt.datetime(2026, 11, 26, 0, 10, tzinfo=utc)) == dt.datetime(2026, 11, 26, 0, 17, tzinfo=utc)
+
+
+def test_refresh_time_matches_the_first_scheduled_try():
+    workflow = (Path(__file__).parent.parent / ".github" / "workflows" / "daily.yml").read_text()
+    minute, hours = re.search(r'cron: "(\d+) (\S+) \* \* \*"', workflow).groups()
+    first_hour = 0 if hours.startswith("*") else int(hours.split(",")[0].split("/")[0])
+    assert (first_hour, int(minute)) == config.REFRESH_UTC
 
 
 def test_history_drops_old_entries(tmp_path):
