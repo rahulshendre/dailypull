@@ -117,6 +117,23 @@ def test_build_warns_about_an_empty_daily_source_but_still_publishes(tmp_path, f
     assert warned == ["Lobsters returned no items (error HTTPStatusError)"]
 
 
+def test_build_publishes_a_health_report_and_carries_it_forward(tmp_path, fake_sources):
+    out, previous = tmp_path / "data", tmp_path / "live-health.json"
+    args = ["--out", str(out), "--history", str(tmp_path / "h.json"), "--previous-health", str(previous)]
+    assert build.main(args) == 0  # the first run: no live report yet
+    report = json.loads((out / "health.json").read_text())
+    assert report["groups"]["votes"] == {"sources": 2, "ok": 1, "failed": 1, "items": 120}
+    assert report["failed"] == [{"name": "Lobsters", "status": "error HTTPStatusError",
+                                 "since": dt.datetime.now(dt.timezone.utc).date().isoformat()}]
+    assert report["warnings"] == ["Lobsters returned no items (error HTTPStatusError)"]
+
+    previous.write_text(json.dumps({**report, "tracking_since": "2026-01-01",
+                                    "failed": [{**report["failed"][0], "since": "2026-11-01"}]}))
+    assert build.main(args) == 0
+    report = json.loads((out / "health.json").read_text())
+    assert report["tracking_since"] == "2026-01-01" and report["failed"][0]["since"] == "2026-11-01"
+
+
 def test_build_works_when_classics_fail(tmp_path, fake_sources, monkeypatch):
     async def broken():
         return [], {"Hacker News classics": "error no results"}

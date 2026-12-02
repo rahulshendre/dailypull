@@ -182,6 +182,7 @@ pipeline/
   length.py      reading time from each article's own text
   build.py       runs the pipeline and writes site/data/today.json
   publish.py     one list (data/<field>.json), page (<field>/) and RSS feed per field
+  health.py      warnings for silent sources and data/health.json, the feed health report
 site/
   index.html     the page
   assets/        app.js, theme.js, style.css, favicon

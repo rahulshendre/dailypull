@@ -2,6 +2,9 @@
 
 Usage:
   python -m pipeline.build [--out site/data] [--history .cache/history.json]
+                           [--previous-health <url-or-path>]
+
+Every run also writes site/data/health.json, a report on which sources worked (see health.py).
 
 No AI and no keys are needed. Optional environment:
   REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET   adds Reddit through its official API
@@ -174,6 +177,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default="site/data", type=Path)
     ap.add_argument("--history", default=".cache/history.json", type=Path)
+    ap.add_argument("--previous-health", metavar="URL_OR_PATH",
+                    help="the last published data/health.json, to carry its history forward")
     ap.add_argument("--site", default="site", type=Path,
                     help="where the field pages and feeds go; skipped when it has no index.html")
     args = ap.parse_args(argv)
@@ -185,6 +190,8 @@ def main(argv: list[str] | None = None) -> int:
     for name, s in sorted(status.items()):
         log.info("source %-28s %s", name, s)
     health.report(health.warnings(status))
+    previous = health.load_previous(args.previous_health)
+    write_json(args.out / "health.json", health.build_report(status, raw, now, previous))
 
     history = load_history(args.history, now.date())
     cands = prepare(raw, history, time.time())

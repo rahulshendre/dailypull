@@ -64,12 +64,14 @@ jobs:
         id: pages
         uses: actions/configure-pages@v6
 
+      # The live health report carries feed history from one build to the next. When it is
+      # missing (the first run, or the site is down) the build starts a fresh one.
       - name: Build today's list, field pages and feeds
         env:
           REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
           REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
           DAILYPULL_SITE_URL: ${{ steps.pages.outputs.base_url }}/
-        run: python -m pipeline.build
+        run: python -m pipeline.build --previous-health "${DAILYPULL_SITE_URL}data/health.json"
 
       - name: Save history
         uses: actions/cache/save@v6
