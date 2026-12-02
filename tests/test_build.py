@@ -140,7 +140,7 @@ def test_build_publishes_a_health_report_and_carries_it_forward(tmp_path, fake_s
     args = ["--out", str(out), "--history", str(tmp_path / "h.json"), "--previous-health", str(previous)]
     assert build.main(args) == 0  # the first run: no live report yet
     report = json.loads((out / "health.json").read_text())
-    assert report["groups"]["votes"] == {"sources": 2, "ok": 1, "failed": 1, "items": 120}
+    assert report["groups"]["votes"] == {"sources": 2, "ok": 1, "failed": 1, "items": len(fake_items())}
     assert report["failed"] == [{"name": "Lobsters", "status": "error HTTPStatusError",
                                  "since": dt.datetime.now(dt.timezone.utc).date().isoformat()}]
     assert report["warnings"] == ["Lobsters returned no items (error HTTPStatusError)"]
