@@ -712,3 +712,19 @@ def test_reading_another_field_never_replaces_saved_topics(page, site):
     page.wait_for_selector("#view-today:not([hidden])")
     page.click("#reads .tick")
     assert page.evaluate("localStorage.getItem('dp.prefs.v1')") == saved
+
+
+def test_each_field_is_a_real_link_to_its_page(page, site):
+    page.goto(site.url)
+    page.wait_for_selector("#view-field:not([hidden])")
+    links = page.locator("#field-list a.field-pick")
+    assert links.count() == 13
+    assert links.first.get_attribute("href") == site.url + "engineering/"
+    assert page.locator("#field-list button.field-pick[data-field='all']").count() == 1
+    with page.context.expect_page() as tab:
+        page.click(".field-pick[data-field='design']", modifiers=["ControlOrMeta"])
+    tab.value.wait_for_load_state()
+    assert tab.value.url == site.url + "design/"
+    tab.value.close()
+    assert page.locator("#view-field").is_visible()  # this page stays where it was
+    assert page.evaluate("localStorage.getItem('dp.prefs.v1')") is None

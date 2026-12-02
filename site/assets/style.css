@@ -121,7 +121,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .fields { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0 24px; }
 .field-pick {
   display: block; width: 100%; padding: 8px 0; border: 0; background: none; cursor: pointer;
-  text-align: left; font: inherit; color: var(--fg);
+  text-align: left; font: inherit; color: var(--fg); text-decoration: none;
 }
 .field-name { display: block; color: var(--link); text-decoration: underline; font-size: 18px; }
 .field-note { display: block; color: var(--muted); font-size: 14px; }

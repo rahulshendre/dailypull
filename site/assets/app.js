@@ -376,17 +376,21 @@
 
   // ---------- first visit: what do you do? ----------
 
+  // Each field is a real link to its page, so it can be opened in a new tab and crawled. A plain
+  // click stays on this page and shows the list at once. "Something else" has no page: it asks
+  // for topics.
   function buildFields() {
     const list = $("field-list");
     list.textContent = "";
     const choices = [...FIELDS, { id: EVERYTHING, label: "Something else", note: "Pick topics from every field" }];
     for (const f of choices) {
       const li = el("li");
-      const button = el("button", "field-pick");
-      button.type = "button";
-      button.dataset.field = f.id;
-      button.append(el("span", "field-name", f.label), el("span", "field-note", f.note));
-      li.append(button);
+      const pick = f.id === EVERYTHING ? el("button", "field-pick") : el("a", "field-pick");
+      if (f.id === EVERYTHING) pick.type = "button";
+      else pick.href = fieldUrl(f.id);
+      pick.dataset.field = f.id;
+      pick.append(el("span", "field-name", f.label), el("span", "field-note", f.note));
+      li.append(pick);
       list.append(li);
     }
   }
@@ -860,10 +864,13 @@
     $("field-cancel").addEventListener("click", andFocus(route));
     $("change-field").addEventListener("click", andFocus(openFields));
     $("field-list").addEventListener("click", (event) => {
-      const button = event.target.closest(".field-pick");
-      if (!button) return;
+      const pick = event.target.closest(".field-pick");
+      if (!pick) return;
+      // A new tab or window: the browser opens the field's page.
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
       moveFocus = true;
-      const id = button.dataset.field;
+      const id = pick.dataset.field;
       // "Something else" has no default topics, so it asks for them.
       if (id === EVERYTHING) openSetup(EVERYTHING, !prefs || prefs.field !== EVERYTHING);
       else pickField(id);
