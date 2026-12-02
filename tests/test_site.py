@@ -457,7 +457,6 @@ def test_a_field_page_opens_straight_to_its_reads(page, site):
     page.wait_for_selector("#view-today:not([hidden])")
     assert page.title().endswith("Daily Pull")
     assert titles(page)[:2] == ["AI read 0", "AI read 1"]  # every engineering topic, best first
-    assert page.inner_text("#today-for") == "For software engineers"
     assert page.evaluate("localStorage.getItem('dp.prefs.v1')") is None  # nothing saved until you change it
     page.click("#edit-topics")
     assert page.inner_text("#setup-field") == "Software engineer"
@@ -484,3 +483,21 @@ def test_changing_field_on_a_field_page_moves_to_that_fields_address(page, site)
     page.wait_for_url(site.url + "design/")
     page.wait_for_selector("#view-today:not([hidden]), #empty")
     assert page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1')).field") == "design"
+
+
+def test_a_shared_field_page_says_what_it_is_once(page, site):
+    page.goto(site.url + "engineering/")
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.inner_text("#today-for") == ("A few good reads for software engineers, new every morning. "
+                                             "Tick one when you've read it.")
+    page.click("#reads .tick")
+    page.reload()
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.inner_text("#today-for") == "For software engineers"  # a returning reader is not told again
+
+
+def test_readers_who_chose_a_field_are_not_told_what_it_is(page, site):
+    page.goto(site.url)
+    page.click(".field-pick[data-field='engineering']")
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.inner_text("#today-for") == "For software engineers"

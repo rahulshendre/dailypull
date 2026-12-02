@@ -256,6 +256,9 @@
     return out;
   }
 
+  // Someone who opened a shared field page and has never saved topics or ticked a read here.
+  const firstVisit = () => PAGE_FIELD && !store.get(PREFS_KEY, null) && !Object.keys(readMap).length;
+
   const isRead = (id) => Object.hasOwn(readMap, id);
   function setRead(id, value) {
     if (value) readMap[id] = Date.now();
@@ -638,7 +641,9 @@
     const time = Number.isNaN(refresh) ? "" : new Date(refresh).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const field = fieldById(prefs.field);
     $("today-for").hidden = !field || showAll;
-    $("today-for").textContent = field ? `For ${field.audience}` : "";
+    $("today-for").textContent = !field ? ""
+      : firstVisit() ? `A few good reads for ${field.audience}, new every morning. Tick one when you've read it.`
+      : `For ${field.audience}`;
     const feed = $("foot-feed");
     feed.hidden = !field;
     if (field) {
