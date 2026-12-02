@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import classics, config, length, publish, rank, sources
+from . import classics, config, health, length, publish, rank, sources
 from .fields import FIELDS
 
 log = logging.getLogger("dailypull")
@@ -184,6 +184,7 @@ def main(argv: list[str] | None = None) -> int:
     raw, status, old = asyncio.run(collect())
     for name, s in sorted(status.items()):
         log.info("source %-28s %s", name, s)
+    health.report(health.warnings(status))
 
     history = load_history(args.history, now.date())
     cands = prepare(raw, history, time.time())

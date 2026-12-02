@@ -295,7 +295,25 @@ def test_gather_all_survives_broken_sources(monkeypatch):
     items, status = asyncio.run(sources.gather_all(env={}, transport=httpx.MockTransport(handler)))
     assert len(items) == 3
     assert status["Hacker News"] == "ok 3"
-    assert status["Lobsters"].startswith("error")
+    assert status["Lobsters"] == "error HTTP 503"  # the code is kept: a block, a move and an outage differ
     assert status["SRE Weekly"].startswith("error")
     assert status["Tildes ~games"].startswith("error")
     assert status["Reddit"].startswith("skipped")
+
+
+def test_fetch_errors_keep_the_http_code_or_the_error_type(monkeypatch):
+    monkeypatch.setattr(config, "TILDES_PAUSE", 0)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "lobste.rs":
+            return httpx.Response(403)
+        if request.url.host == "dev.to":
+            return httpx.Response(404)
+        if request.url.host == "github.com":
+            raise httpx.ConnectTimeout("too slow", request=request)
+        return httpx.Response(200, text="")
+
+    _, status = asyncio.run(sources.gather_all(env={}, transport=httpx.MockTransport(handler)))
+    assert status["Lobsters"] == "error HTTP 403"
+    assert status["DEV"] == "error HTTP 404"
+    assert status["GitHub Trending"] == "error ConnectTimeout"

@@ -109,6 +109,14 @@ def test_build_refuses_to_publish_when_sources_are_broken(tmp_path, fake_sources
     assert not (out / "today.json").exists()
 
 
+def test_build_warns_about_an_empty_daily_source_but_still_publishes(tmp_path, fake_sources, caplog):
+    out = tmp_path / "data"
+    assert build.main(["--out", str(out), "--history", str(tmp_path / "h.json")]) == 0
+    assert (out / "today.json").exists()
+    warned = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert warned == ["Lobsters returned no items (error HTTPStatusError)"]
+
+
 def test_build_works_when_classics_fail(tmp_path, fake_sources, monkeypatch):
     async def broken():
         return [], {"Hacker News classics": "error no results"}

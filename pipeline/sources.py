@@ -353,6 +353,9 @@ async def _run(name: str, status: dict, coro) -> list[dict]:
         items = await coro
         status[name] = f"ok {len(items)}"
         return items
+    except httpx.HTTPStatusError as exc:  # the code tells a block (403) from a move (404) or an outage (5xx)
+        status[name] = f"error HTTP {exc.response.status_code}"
+        return []
     except Exception as exc:  # one bad source must not stop the run
         status[name] = f"error {type(exc).__name__}"
         return []
