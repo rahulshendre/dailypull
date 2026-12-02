@@ -237,6 +237,38 @@ def test_same_story_does_not_merge_a_series_or_look_alikes():
                     "Unreal Engine 5 Tutorial - Online Multiplayer Interactions", "Other", "https://other.example/u")
 
 
+def scored(title, score, **kw):
+    c = cand(title, hints=["security"], **kw)
+    c["score"] = score
+    return c
+
+
+def test_links_people_vouched_for_lead_their_topic_and_take_its_places_first():
+    blogs = [scored(f"Ransomware blog post {n}", 7.0 - n / 10, source=f"Blog {n}") for n in range(6)]
+    voted = scored("Ransomware story with votes", 5.5, source="Hacker News", points=120)
+    picked = scored("Ransomware post an editor picked", 5.2, source="Blog 9", editors=["Risky Bulletin"])
+    picks = rank.select(blogs + [voted, picked], per_topic=4)
+    assert [p["cand"]["title"] for p in picks] == [
+        "Ransomware story with votes", "Ransomware post an editor picked",
+        "Ransomware blog post 0", "Ransomware blog post 1"]  # the rest still fill the topic, in their order
+    assert [p["score"] for p in picks] == [5.5, 5.2, 5.19, 5.18]
+
+
+def test_weak_or_news_vouching_competes_on_score():
+    blog = scored("Ransomware blog post", 6.4, source="Blog")
+    weak = scored("Ransomware notes with two votes", 4.1, source="Lobsters", points=2)
+    news = scored("Ransomware gang arrested", 5.6, source="Tildes", points=27,
+                  url="https://www.bbc.com/news/articles/x")
+    picks = rank.select([blog, weak, news])
+    assert [(p["cand"]["title"], p["score"]) for p in picks] == [
+        ("Ransomware blog post", 6.4), ("Ransomware gang arrested", 5.6), ("Ransomware notes with two votes", 4.1)]
+
+
+def test_a_topic_nobody_vouched_for_keeps_its_scores():
+    blogs = [scored(f"Ransomware blog post {n}", 6.0 - n, source=f"Blog {n}") for n in range(3)]
+    assert [p["score"] for p in rank.select(blogs)] == [6.0, 5.0, 4.0]
+
+
 def test_nothing_under_the_floor_gets_in():
     good, weak = cand("Rust compiler notes"), cand("Rust borrow checker tips")
     good["score"], weak["score"] = 6.0, 1.0

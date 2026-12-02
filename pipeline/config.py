@@ -182,6 +182,11 @@ GENERAL_NEWS = {
     "gizmodo.com", "mashable.com", "cnet.com", "techradar.com", "techdirt.com", "futurism.com",
 }
 VOUCHING_VOTES = ("Hacker News", "Lobsters", "Tildes")
+# A vouched link ranks ahead of the rest of its topic from this score on: the top four fifths of
+# the day's Hacker News or Lobsters stories, about the top half of Tildes posts, an editor's pick
+# from the last day or two. Below it (two votes on Lobsters, a week-old pick) a link competes on
+# its score: on 2 December a strict rule put EMCrit and First10EM under a BBC story.
+VOUCHED_MIN_SCORE = 5.0
 GENERAL_NEWS_PENALTY = 2.0
 # Lowered, not dropped.
 CLICKBAIT = [r"^\d+\s+(things|ways|tips|reasons|tools|mistakes|habits|secrets|tricks|lessons|libraries|books)\b",

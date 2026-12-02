@@ -240,6 +240,10 @@ def select(cands: list[dict], per_topic: int = config.PICKS_PER_TOPIC,
     """Best first, but each extra pick from the same source within a field costs a little, no topic
     gets more than `per_topic` picks as its main topic, a story already picked in a field under
     another link is skipped, and nothing under `min_score` gets in.
+
+    Links people vouched for (votes or an editor's pick) come first in their topic when they score
+    at least VOUCHED_MIN_SCORE and are not general news: they take the topic's places first, and
+    the rest of the topic ranks below them. Other vouched links compete with the rest on score.
     Returns [{"cand", "topics", "score"}], best first."""
     pool = [(c, t) for c in cands if (t := topics_for(c))]
     picks, per_topic_n, per_source = [], defaultdict(int), defaultdict(int)
@@ -252,16 +256,34 @@ def select(cands: list[dict], per_topic: int = config.PICKS_PER_TOPIC,
     def effective(item):
         return item[0]["score"] - config.SOURCE_PENALTY * per_source[source_key(item)]
 
-    while pool and len(picks) < max_total:
-        best = max(range(len(pool)), key=lambda k: effective(pool[k]))
-        c, topics = pool.pop(best)
-        if effective((c, topics)) < min_score:
-            break  # the best left is not good enough, so nothing after it is either
-        field = config.FIELD_OF[topics[0]]
-        if per_topic_n[topics[0]] >= per_topic or any(same_story(c, other) for other in kept[field]):
-            continue
-        picks.append({"cand": c, "topics": topics, "score": round(effective((c, topics)), 2)})
-        per_topic_n[topics[0]] += 1
-        per_source[source_key((c, topics))] += 1
-        kept[field].append(c)
-    return picks
+    def fill(left, floor):
+        while left and len(picks) < max_total:
+            best = max(range(len(left)), key=lambda k: effective(left[k]))
+            if effective(left[best]) < floor:
+                return  # the best left is not good enough, so nothing after it is either
+            c, topics = left.pop(best)
+            field = config.FIELD_OF[topics[0]]
+            if per_topic_n[topics[0]] >= per_topic or any(same_story(c, other) for other in kept[field]):
+                continue
+            picks.append({"cand": c, "topics": topics, "score": round(effective((c, topics)), 2)})
+            per_topic_n[topics[0]] += 1
+            per_source[source_key((c, topics))] += 1
+            kept[field].append(c)
+
+    def leads(c):
+        return people_vouched(c) and not is_general_news(c["url"])
+
+    vouched, rest = [item for item in pool if leads(item[0])], [item for item in pool if not leads(item[0])]
+    fill(vouched, max(min_score, config.VOUCHED_MIN_SCORE))
+    first = len(picks)
+    fill(vouched + rest, min_score)
+
+    # In a topic, a pick from the second round scores just under the lowest from the first.
+    ceiling = {}
+    for n, p in enumerate(picks):  # first round, then second, each best first
+        topic = p["topics"][0]
+        if n < first:
+            ceiling[topic] = p["score"]
+        elif topic in ceiling and p["score"] >= ceiling[topic]:
+            p["score"] = ceiling[topic] = max(0.0, round(ceiling[topic] - 0.01, 2))
+    return sorted(picks, key=lambda p: -p["score"])
