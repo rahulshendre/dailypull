@@ -11,3 +11,6 @@ site/data/
 /site/*/index.html
 /site/*/feed.xml
 /site/feed.xml
+
+# Local agent worktrees and settings
+.claude/
