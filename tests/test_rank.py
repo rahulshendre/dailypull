@@ -67,7 +67,19 @@ def test_generalist_sources_are_placed_by_keywords_only():
 def test_classics_about_code_stay_in_fields_about_code():
     topics = rank.classic_topics("Professor Frisby's Mostly Adequate Guide to Functional Programming")
     assert "highered" not in topics and "career" in topics
-    assert rank.classic_topics("If the moon were only 1 pixel") == ["planetary"]
+    assert rank.classic_topics("If the moon were only 1 pixel: A tediously accurate solar system model") == \
+        ["planetary"]
+
+
+def test_a_weak_word_needs_a_second_keyword_to_place_a_classic():
+    for title in ["Sega Saturn Architecture – A practical analysis", "Animated Factorization",
+                  "How one ED mobilized his department during a mass casualty incident",
+                  "Stop Making Students Use Eclipse", "Smashing the Stack for Fun and Profit"]:
+        assert rank.classic_topics(title) == [], title
+    assert rank.classic_topics("A Roadmap to Interstellar Flight") == ["astronomy"]  # not product
+    assert rank.classic_topics("Saturn's moon Titan has methane lakes") == ["planetary"]
+    assert rank.classic_topics("Teachers, not students, decide what the classroom reads")[0] == "teaching"
+    assert rank.classic_topics("Batteries included with Emacs") == ["career"]
 
 
 def test_classic_topics_include_craft_essays():

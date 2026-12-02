@@ -2,7 +2,7 @@
 
 On Hacker News, a repost of an old article gets its year in the title, like
 "Choose Boring Technology (2015)". If people still upvote it years later, it held up.
-We collect those for every year and show one per topic, each only once.
+We collect those for every year and show one per field a day, each only once.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import re
+from urllib.parse import urlparse
 
 import httpx
 
@@ -23,13 +24,21 @@ NEWSY = re.compile(r"\b(announc|launch|releas|acquir|died|dies\b|dead at|raises 
                    re.I)
 
 
+def is_home_page(url: str) -> bool:
+    """A link to a site's front page. Years later it shows whatever the site has now, not the article
+    ("worrydream.com/#!/LearnableProgramming" now opens Bret Victor's home page)."""
+    parts = urlparse(url)
+    return parts.path in ("", "/") and not parts.query
+
+
 def parse_hits(hits: list[dict], this_year: int) -> list[dict]:
     """Keep year-tagged, well-voted reposts of articles at least CLASSIC_MIN_AGE_YEARS old."""
     best: dict[str, dict] = {}
     for h in hits:
         title, url = h.get("title") or "", h.get("url") or ""
         tag = YEAR_TAG.search(title)
-        if not tag or not url.startswith("http") or title.startswith(NOT_ARTICLES) or NEWSY.search(title):
+        if not tag or not url.startswith("http") or title.startswith(NOT_ARTICLES) or NEWSY.search(title) \
+                or is_home_page(url):
             continue
         year, points = int(tag.group(1)), int(h.get("points") or 0)
         if year > this_year - config.CLASSIC_MIN_AGE_YEARS or points < config.CLASSIC_MIN_POINTS:
@@ -93,18 +102,27 @@ async def gather(timeout: float = 40.0, transport: httpx.AsyncBaseTransport | No
     return items, {"Hacker News classics": status}
 
 
-def pick(classics: list[dict], seen: dict) -> list[dict]:
-    """One classic per topic: the one with the most votes across all its reposts, not shown before.
-    A classic is used for one topic only."""
-    ranked = sorted(classics, key=lambda c: (-c["total"], -c["points"]))
-    topics_of = {id(c): rank.classic_topics(c["title"]) for c in ranked}
+def pick(classics: list[dict], seen: dict, today: dt.date | None = None) -> list[dict]:
+    """One classic per field a day: the one with the most votes across all its reposts, not shown
+    before. A reader sees one classic a day, so one per field is enough, and a field's pool lasts
+    about four times as long as with one per topic. The field's topics take turns by day, so thin
+    topics get their classic too.
+
+    Each classic carries the field's topics it matches, today's topic first."""
+    day = (today or dt.datetime.now(dt.timezone.utc).date()).toordinal()
+    ranked = [(sources.normalize_url(c["url"]), rank.classic_topics(c["title"]), c)
+              for c in sorted(classics, key=lambda c: (-c["total"], -c["points"]))]
     chosen, used = [], set()
-    for topic in config.TOPICS:
-        for c in ranked:
-            key = sources.normalize_url(c["url"])
-            if key in seen or key in used or topic not in topics_of[id(c)]:
-                continue
-            chosen.append({**c, "topics": [topic]})
-            used.add(key)
-            break
+    for field in config.FIELDS:
+        topics = list(field["topics"])
+        turn = day % len(topics)
+        for topic in topics[turn:] + topics[:turn]:
+            found = next(((key, matched, c) for key, matched, c in ranked
+                          if topic in matched and key not in seen and key not in used), None)
+            if found:
+                key, matched, c = found
+                others = [t for t in matched if t != topic and config.FIELD_OF[t] == field["id"]]
+                chosen.append({**c, "topics": [topic] + others})
+                used.add(key)
+                break
     return chosen

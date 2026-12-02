@@ -27,6 +27,8 @@ def _words(words) -> re.Pattern:
 _TOPIC_PATTERNS = {topic: _words(words) for topic, words in config.KEYWORDS.items()}
 CODE_FIELDS = {f["id"] for f in config.FIELDS if f.get("code")}
 _CRAFT = _words(config.CLASSIC_CRAFT_WORDS)
+_WEAK = set(config.CLASSIC_WEAK_WORDS)
+_IDIOMS = re.compile("|".join(config.CLASSIC_IDIOMS), re.I)
 _POLITICS = _words(config.POLITICS)
 _NOISE = re.compile("|".join(config.NOISE_TITLES), re.I)
 _CLICKBAIT = re.compile("|".join(config.CLICKBAIT), re.I)
@@ -96,8 +98,17 @@ def topics_for(c: dict) -> list[str]:
 
 def classic_topics(title: str) -> list[str]:
     """Topics for a classic. One about code ("... Functional Programming") stays in fields about code,
-    so a professor's programming guide never lands under Universities."""
-    topics = keyword_topics(title)
+    so a professor's programming guide never lands under Universities. A weak word ("Sega Saturn",
+    "A Roadmap to Interstellar Flight") places a classic only with a second keyword from the same field:
+    a classic is a third of a short list, so it must really be about the field."""
+    title = _IDIOMS.sub(" ", title)
+    found = {t: [w.lower() for w in p.findall(title)] for t, p in _TOPIC_PATTERNS.items()}
+    found = {t: words for t, words in found.items() if words}
+    per_field = defaultdict(set)
+    for t, words in found.items():
+        per_field[config.FIELD_OF[t]].update(words)
+    topics = _order({t: len(words) for t, words in found.items()
+                     if not set(words) <= _WEAK or len(per_field[config.FIELD_OF[t]]) >= 2})
     about_code = bool(_CRAFT.search(title)) or any(config.FIELD_OF[t] == "engineering" for t in topics)
     if about_code:
         topics = [t for t in topics if config.FIELD_OF[t] in CODE_FIELDS]

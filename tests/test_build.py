@@ -76,9 +76,10 @@ def test_build_writes_valid_page_data(tmp_path, fake_sources):
     assert dt.datetime.fromisoformat(doc["next_refresh_at"].replace("Z", "+00:00")) > \
         dt.datetime.fromisoformat(doc["generated_at"].replace("Z", "+00:00"))
 
-    assert 1 <= len(doc["classics"]) <= len(config.TOPICS)
+    assert 1 <= len(doc["classics"]) <= len(FIELDS)  # one a day per field
     for c in doc["classics"]:
-        assert c["url"].startswith("https://old.example/") and c["year"] < 2026 and len(c["topics"]) == 1
+        assert c["url"].startswith("https://old.example/") and c["year"] < 2026
+        assert c["topics"] and len({config.FIELD_OF[t] for t in c["topics"]}) == 1
         assert "classic essay" in c["title"] and "(" not in c["title"]
 
     saved = json.loads(history.read_text())

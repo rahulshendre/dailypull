@@ -199,4 +199,11 @@ CLASSIC_HISTORY_DAYS = 3650     # each classic is shown once
 # A classic with these words, or any engineering keyword, stays out of fields that aren't about code.
 CLASSIC_CRAFT_WORDS = ["programmer", "programmers", "programming", "software", "engineer", "engineers",
                        "engineering", "code", "coding", "debugging", "bug", "bugs", "computer", "computers",
-                       "hacker", "hackers", "complexity"]
+                       "hacker", "hackers", "complexity", "emacs", "vim", "llvm", "lru", "freebsd"]
+# Keywords that in old Hacker News titles mostly mean something else ("Sega Saturn", "A Roadmap to
+# Interstellar Flight", "Animated Factorization", "LLVM for Grad Students", "The Hair Dryer
+# Incident"). Alone they place no classic; with a second keyword from the same field they count
+# ("Saturn's moon Titan"). "Moon", "cancer" and "CEO" stay strong: they were right more often.
+CLASSIC_WEAK_WORDS = ["saturn", "planet", "planets", "roadmap", "roadmaps", "battery", "batteries", "randomized",
+                      "student", "students", "animated", "incident"]
+CLASSIC_IDIOMS = [r"\bfor fun and profit\b"]  # "Smashing the Stack for Fun and Profit" is not about business
