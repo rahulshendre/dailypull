@@ -121,9 +121,11 @@ def page(browser, site):
 
 
 def setup(page, topics=("AI and coding agents",), amount="3", field="engineering"):
-    """First visit: pick a field, keep only `topics` ticked, pick an amount."""
+    """First visit: one tap on a field shows its reads; then Topics keeps only `topics` and picks an amount."""
     page.wait_for_selector("#view-field:not([hidden])")
     page.click(f".field-pick[data-field='{field}']")
+    page.wait_for_selector("#view-today:not([hidden])")
+    page.click("#edit-topics")
     page.wait_for_selector("#view-setup:not([hidden])")
     page.evaluate("document.querySelectorAll('input[name=topic]').forEach((i) => { i.checked = false; })")
     for t in topics:
@@ -137,29 +139,48 @@ def titles(page):
     return page.locator("#reads .read h2 a").all_inner_texts()
 
 
-def test_first_visit_asks_what_you_do_then_ticks_that_fields_topics(page, site):
+def test_first_visit_is_one_tap_from_the_list(page, site):
     page.goto(site.url)
     page.wait_for_selector("#view-field:not([hidden])")
     assert page.locator(".field-pick").count() == 14  # 13 fields and "Something else"
     assert page.locator("#field-cancel").is_hidden()
-    page.click(".field-pick[data-field='design']")
+    page.click(".field-pick[data-field='engineering']")
+    page.wait_for_selector("#view-today:not([hidden])")
+    # every engineering topic, best first, and the classic from Security
+    assert titles(page) == ["AI read 0", "AI read 1", "Reflections on Trusting Trust"]
+    assert page.url == site.url + "engineering/"
+    prefs = page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1'))")
+    assert prefs == {"field": "engineering", "topics": list(TOPICS), "count": 3}
+    page.click("#edit-topics")  # topics and the count stay editable
     page.wait_for_selector("#view-setup:not([hidden])")
-    assert page.inner_text("#setup-field") == "Designer"
-    grid = page.locator("#topic-grid input[name=topic]")
-    assert grid.count() == 4 and all(grid.nth(i).is_checked() for i in range(4))
+    assert page.inner_text("#setup-field") == "Software engineer"
+    assert page.locator("#topic-grid input[name=topic]:checked").count() == len(TOPICS)
     assert page.locator("#more-fields").get_attribute("open") is None
     assert page.locator("#other-fields input[name=topic]:checked").count() == 0
+    assert page.errors == []
+
+
+def test_picking_another_field_starts_with_its_topics_and_keeps_the_count(page, site):
+    page.goto(site.url)
+    setup(page, topics=("DevOps and SRE",), amount="5")
+    page.click("#edit-topics")
     page.click("#change-field")
     page.wait_for_selector("#view-field:not([hidden])")
-    page.click(".field-pick[data-field='engineering']")
-    assert page.locator("#topic-grid input[name=topic]:checked").count() == len(TOPICS)
+    page.click(".field-pick[data-field='design']")
+    page.wait_for_selector("#view-today:not([hidden])")
+    prefs = page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1'))")
+    assert prefs == {"field": "design", "topics": ["ux", "visual", "type", "objects"], "count": 5}
+    page.click("#edit-topics")
+    page.click("#change-field")
+    page.click(".field-pick[data-field='design']")  # the same field again keeps the reader's own topics
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1'))") == prefs
     assert page.errors == []
 
 
 def test_setup_needs_at_least_one_topic(page, site):
     page.goto(site.url)
-    page.click(".field-pick[data-field='space']")
-    page.evaluate("document.querySelectorAll('input[name=topic]').forEach((i) => { i.checked = false; })")
+    page.click(".field-pick[data-field='all']")
     page.click("#setup-save")
     assert page.locator("#setup-error").is_visible()
     page.click("label.topic:has-text('Planets and exploration')")
@@ -338,7 +359,6 @@ def test_error_state_and_retry(page, site):
         f.unlink()
     page.goto(site.url)
     page.click(".field-pick[data-field='engineering']")
-    page.click("#setup-save")
     page.wait_for_selector("#view-error:not([hidden])")
     site.write(make_data())
     page.click("#retry")
@@ -461,7 +481,6 @@ def test_changing_field_on_a_field_page_moves_to_that_fields_address(page, site)
     page.click("#edit-topics")
     page.click("#change-field")
     page.click(".field-pick[data-field='design']")
-    page.click("#setup-save")
     page.wait_for_url(site.url + "design/")
     page.wait_for_selector("#view-today:not([hidden]), #empty")
     assert page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1')).field") == "design"

@@ -376,6 +376,24 @@
     show("field");
   }
 
+  // One tap: a field shows today's reads in all of its topics. A reader who picks the field they
+  // already have keeps their own topics. Topics and the count stay one tap away, under Topics.
+  function pickField(id) {
+    const field = fieldById(id);
+    if (!prefs || prefs.field !== id) {
+      prefs = { field: id, topics: Object.keys(field.topics), count: prefs ? prefs.count : DEFAULT_AMOUNT };
+      data = null;  // another field's file
+    }
+    store.set(PREFS_KEY, prefs);
+    if (PAGE_FIELD && id !== PAGE_FIELD) {
+      window.location.assign(fieldUrl(id));  // another field lives at its own address
+      return;
+    }
+    extra = 0;
+    showAll = false;
+    route();
+  }
+
   // ---------- topics ----------
 
   function topicBox(id, label, checked) {
@@ -713,7 +731,11 @@
     $("change-field").addEventListener("click", openFields);
     $("field-list").addEventListener("click", (event) => {
       const button = event.target.closest(".field-pick");
-      if (button) openSetup(button.dataset.field, !prefs || button.dataset.field !== prefs.field);
+      if (!button) return;
+      const id = button.dataset.field;
+      // "Something else" has no default topics, so it asks for them.
+      if (id === EVERYTHING) openSetup(EVERYTHING, !prefs || prefs.field !== EVERYTHING);
+      else pickField(id);
     });
     $("edit-topics").addEventListener("click", () => openSetup(prefs.field, false));
     $("empty-edit").addEventListener("click", () => openSetup(prefs.field, false));
