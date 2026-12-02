@@ -176,7 +176,11 @@ DATA = {
         "ml": ["llm", "llms", "language model", "language models", "machine learning", "deep learning", "neural network", "neural networks", "pytorch", "tensorflow",
                "jax", "reinforcement learning", "backpropagation", "gradient descent", "transformer", "transformers",
                "diffusion model", "diffusion models", "interpretability", "scaling laws", "pretraining",
-               "fine-tuning", "embeddings", "kaggle", "training data"],
+               "fine-tuning", "embeddings", "kaggle", "training data",
+               # model releases: on 2 December the day's top Hacker News story (1,756 points) said only
+               # "open-weights model" and reached no field
+               "open-weight", "open-weights", "open weights", "fine-tuned", "post-training", "post-trained",
+               "llama"],
         "dataeng": ["data engineering", "data engineer", "data pipeline", "data pipelines", "data warehouse",
                     "lakehouse", "etl", "dbt", "duckdb", "databricks", "apache spark", "pyspark", "parquet",
                     "apache iceberg", "airflow", "polars", "pandas", "dataframe", "dataframes", "analytics",
@@ -185,7 +189,8 @@ DATA = {
                   "probability", "causal inference", "a/b test", "a/b testing", "sample size", "forecasting",
                   "data science", "data scientist", "data scientists", "survey data", "polling"],
         "dataviz": ["data visualization", "data visualisation", "dataviz", "visualization", "visualisation",
-                    "infographic", "infographics", "chart", "charts", "plotting", "d3", "d3.js", "map design"],
+                    "infographic", "infographics", "chart", "charts", "plotting", "d3", "d3.js", "map design",
+                    "visualizing", "visualising"],
     },
     "feeds": [
         ("Towards Data Science", "https://towardsdatascience.com/feed", ["ml", "stats"], 4.0),

@@ -51,6 +51,18 @@ def test_hints_from_other_fields_only_widen_where_keywords_point():
     assert rank.topics_for(cand("Notes from the lab", hints=science)) == ["physics", "biology"]
 
 
+def test_model_releases_and_visualizations_from_hacker_news_reach_data():
+    # The day's best-voted stories for data people, which used to reach no field (2 December).
+    def topics(title):
+        return rank.topics_for(cand(title, source="Hacker News", points=300))
+
+    assert topics("Amazon Ergo: A fast, cost-effective open-weights model") == ["ml"]
+    assert topics("Clairic and Clairic-flash are now open-weight") == ["ml"]
+    assert topics("Caveling-2-Mini (post-trained/fine-tuned Inkling-2-Mini)") == ["ml"]
+    assert topics("Micromorts – visualizing your chances of dying doing everyday activities") == ["dataviz"]
+    assert topics("Lifting weights twice a week") == []
+
+
 def test_generalist_sources_are_placed_by_keywords_only():
     hints = {spec[0]: spec[2] for spec in config.FEEDS}
 
