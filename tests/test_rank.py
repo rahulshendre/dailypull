@@ -59,7 +59,7 @@ def test_model_releases_and_visualizations_from_hacker_news_reach_data():
     assert topics("Amazon Ergo: A fast, cost-effective open-weights model") == ["ml"]
     assert topics("Clairic and Clairic-flash are now open-weight") == ["ml"]
     assert topics("Caveling-2-Mini (post-trained/fine-tuned Inkling-2-Mini)") == ["ml"]
-    assert topics("Micromorts – visualizing your chances of dying doing everyday activities") == ["dataviz"]
+    assert topics("Micromorts - visualizing your chances of dying doing everyday activities") == ["dataviz"]
     assert topics("Lifting weights twice a week") == []
 
 
@@ -86,7 +86,7 @@ def test_classics_about_code_stay_in_fields_about_code():
 
 
 def test_a_weak_word_needs_a_second_keyword_to_place_a_classic():
-    for title in ["Sega Saturn Architecture – A practical analysis", "Animated Factorization",
+    for title in ["Sega Saturn Architecture - A practical analysis", "Animated Factorization",
                   "How one ED mobilized his department during a mass casualty incident",
                   "Stop Making Students Use Eclipse", "Smashing the Stack for Fun and Profit"]:
         assert rank.classic_topics(title) == [], title
@@ -220,7 +220,7 @@ def test_one_story_under_two_links_is_picked_once_per_field():
         c["score"] = score
         return c
 
-    gemma = [story("CellGemma – Model built to help accelerate discovery of new cancer therapies", "Hacker News",
+    gemma = [story("CellGemma - Model built to help accelerate discovery of new cancer therapies", "Hacker News",
                    "https://deepmind.google/models/cellgemma/", 8.2),
              story("CellGemma: Predicting cell responses to help accelerate cancer research", "Hacker News",
                    "https://blog.google/technology/research/cellgemma/", 6.1)]
