@@ -110,6 +110,10 @@ def parse_feed(name: str, body: str, hints, now: float | None = None, prior: flo
         link = entry.get("link", "")
         if not link.startswith("http"):
             continue
+        # A YouTube Short is a clip, not a watch. A video nobody has seen yet is a stream or
+        # premiere that has not started.
+        if "/shorts/" in link or (entry.get("media_statistics") or {}).get("views") == "0":
+            continue
         summary = entry.get("summary", "")
         if not summary and entry.get("content"):
             summary = entry["content"][0].get("value", "")

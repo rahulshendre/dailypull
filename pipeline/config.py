@@ -106,6 +106,7 @@ AGREEMENT_MAX = 4.0
 CLICKBAIT_PENALTY = 3.0
 FLAMEWAR_PENALTY = 2.0     # far more comments than votes usually means an argument, not a read
 AGE_PENALTY_PER_DAY = 0.3  # for blog posts and editors' picks
+VIDEO_PRIOR_PENALTY = 1.0  # a video without votes starts this far below its channel's prior
 SOURCE_PENALTY = 0.8       # each extra pick from the same source in a field costs this much, to keep lists varied
 HN_WINDOW_HOURS = 48       # Hacker News stories from the last two days...
 HN_MIN_POINTS = 60         # ...that at least this many people voted for

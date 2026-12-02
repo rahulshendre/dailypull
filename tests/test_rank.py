@@ -83,6 +83,18 @@ def test_votes_are_compared_within_each_site():
     assert blog["base"] == 7.0
 
 
+def test_videos_start_below_reads_from_equally_trusted_sources():
+    post = cand("A long essay", prior=6.0)
+    video = cand("A long video", prior=6.0)
+    video["kind"] = "video"
+    voted = cand("A trailer", source="Tildes", points=28)
+    voted["kind"] = "video"
+    rank.base_scores([post, video, voted])
+    assert post["base"] == 6.0
+    assert video["base"] == 6.0 - config.VIDEO_PRIOR_PENALTY
+    assert voted["base"] == config.VOTE_SCALE["Tildes"][0] + config.VOTE_SCALE["Tildes"][1] / 2  # votes decide
+
+
 def test_agreement_between_places_adds_up():
     url = "https://example.com/same"
     copies = [cand("Same story", source="Hacker News", points=200, url=url),

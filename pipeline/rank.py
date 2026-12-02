@@ -162,7 +162,10 @@ def base_scores(cands: list[dict]) -> None:
             pct = mid / (n - 1) if n > 1 else 0.5
             c["base"] = lo + span * pct
     for c in cands:
-        c.setdefault("base", c["prior"] if c["prior"] is not None else 6.0)
+        if "base" not in c:
+            prior = c["prior"] if c["prior"] is not None else 6.0
+            # The list is for reading: a channel's video starts below an equally trusted blog's post.
+            c["base"] = prior - config.VIDEO_PRIOR_PENALTY if c["kind"] == "video" else prior
 
 
 def score(c: dict, now: float | None = None) -> float:
