@@ -8,7 +8,7 @@
 
 **[rahulshendre.github.io/dailypull](https://rahulshendre.github.io/dailypull/)**
 
-Say what you do (engineer, designer, doctor, scientist, founder, writer, teacher and more), untick the topics you don't care about and pick how many reads you want (1, 3 or 5). Every morning the page shows the best of what people upvoted, what newsletter editors picked and one classic that still holds up. No account, no email, no tracking, no feed to scroll. When you are done, you are done.
+Say what you do (engineer, designer, doctor, scientist, founder, writer, teacher and more) and today's reads for it show up at once. Later, untick the topics you don't care about and pick how many reads you want (1, 3 or 5). Every morning the page shows the best of what people upvoted, what newsletter editors picked and one classic that still holds up. No account, no email, no tracking, no feed to scroll. When you are done, you are done.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
@@ -34,13 +34,16 @@ Say what you do (engineer, designer, doctor, scientist, founder, writer, teacher
 
 ## Features
 
-- **13 fields, 59 topics.** The first screen asks what you do. Your field's topics start ticked, and you can add topics from any other field.
+- **13 fields, 59 topics.** The first screen asks what you do, and one tap shows your field's reads with all of its topics. Under **Topics** you can untick some or add topics from any other field.
 - **1, 3 or 5 reads a day.** With 3 or 5, one of them is a classic.
 - **Every read says why it is there**, in plain facts: "1,285 points on Hacker News, 38 votes on Lobsters, picked by SRE Weekly".
 - **Nothing repeats.** A link shown in the last 14 days is not shown again, and each classic appears only once.
 - **Real reading times.** Every article is fetched once and its words counted. If a page can't be measured (a paywall, a login wall, a page drawn by JavaScript), no time is shown rather than a guess.
 - **Read state.** Tick a read off and its link turns purple. Keyboard: `j` and `k` to move, `o` to open, `x` to mark read.
 - **A page per field.** Every field has its own address, like [/design/](https://rahulshendre.github.io/dailypull/design/) or [/medicine/](https://rahulshendre.github.io/dailypull/medicine/). It opens straight to that field's reads and has its own title in link previews, so it can be sent to a friend. After the first visit, the address bar shows your field's page.
+- **Remind me every day.** Pick a time and get a calendar file with one event that repeats daily and links to your field's page. The browser makes the file, so nothing is sent anywhere.
+- **Installs to the home screen** as a quiet app, with no notifications.
+- **Link previews.** Every page has its own share card, made by `scripts/make_cards.py`.
 - **RSS for every field.** Follow a field in any feed reader at `/<field>/feed.xml` (for example [/space/feed.xml](https://rahulshendre.github.io/dailypull/space/feed.xml)), or every field at `/feed.xml`. Still no email.
 - **Light and dark themes.** Dark follows the system until the reader picks one.
 - **Small and fast.** Plain HTML, CSS and JavaScript: no framework, no build step, no third-party requests. A reader downloads only their field's list, about 20 KB.
@@ -174,7 +177,7 @@ python -m pytest                     # unit and browser tests
 PW_CHANNEL=chrome python -m pytest   # use installed Chrome instead of a downloaded Chromium
 ```
 
-The unit tests cover parsing every source, editor-link extraction (sponsors, trackers, navigation), scoring, agreement, noise rules, general news, topic tagging inside fields, selection, classics, reading time and the build. The browser tests (Playwright) cover the first-visit field and topic steps, topics from other fields, preferences saved before fields existed, topic filtering, the classic slot, read state across reloads, show more, changing topics, the empty, error and late states, keyboard shortcuts, blocked storage, unsafe links, themes and the mobile layout. CI runs both on every push and pull request.
+The unit tests cover parsing every source, editor-link extraction (sponsors, trackers, navigation), scoring, agreement, noise rules, general news, topic tagging inside fields, selection, classics, reading time and the build. The browser tests (Playwright) cover the one-tap first visit, the line that explains a shared field page, the reader's local date, focus moving to each view's heading, the calendar file's format, the app manifest, topics from other fields, preferences saved before fields existed, topic filtering, the classic slot, read state across reloads, show more, changing topics, the empty, error and late states, keyboard shortcuts, blocked storage, unsafe links, themes and the mobile layout. CI runs both on every push and pull request.
 
 ## Project layout
 
