@@ -205,4 +205,6 @@ kbd { font: 12px Menlo, Consolas, monospace; border: 1px solid var(--line); bord
   .meta > * + *::before { display: none; }
   .date, .setup-title { font-size: 22px; }
   .keys { display: none; }
+  /* A long summary stops after three lines, so a day's three reads fit on one phone screen. */
+  .excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 }

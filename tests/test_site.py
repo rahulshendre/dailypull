@@ -728,3 +728,15 @@ def test_each_field_is_a_real_link_to_its_page(page, site):
     tab.value.close()
     assert page.locator("#view-field").is_visible()  # this page stays where it was
     assert page.evaluate("localStorage.getItem('dp.prefs.v1')") is None
+
+
+def test_summaries_stop_after_three_lines_on_phones(browser, site):
+    ctx = browser.new_context(viewport={"width": 375, "height": 812})
+    pg = ctx.new_page()
+    pg.goto(site.url)
+    setup(pg, topics=("DevOps and SRE",))
+    clamp = "getComputedStyle(document.querySelector('#reads .excerpt')).webkitLineClamp"
+    assert pg.evaluate(clamp) == "3"
+    pg.set_viewport_size({"width": 1100, "height": 900})
+    assert pg.evaluate(clamp) == "none"  # wide screens show the whole summary
+    ctx.close()
