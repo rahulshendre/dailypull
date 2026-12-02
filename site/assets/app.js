@@ -281,6 +281,7 @@
     $("edit-topics").hidden = name !== "today";
     $("foot").hidden = name === "loading";  // drawn early, the footer jumps when the list arrives
     $("keys").hidden = name !== "today";
+    $("remind").hidden = name !== "today";
     window.scrollTo(0, 0);
     const heading = $(`view-${name}`).querySelector("h1");
     if (moveFocus && heading) {
@@ -664,7 +665,7 @@
     const refresh = Date.parse(data.next_refresh_at);
     const hour = new Date(refresh + 30 * 60000);
     hour.setMinutes(0, 0, 0);
-    const time = Number.isNaN(refresh) ? "" : hour.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const time = Number.isNaN(refresh) ? "" : hour.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/ /g, "\u00a0");
     const field = fieldById(prefs.field);
     $("today-for").hidden = !field || showAll;
     $("today-for").textContent = !field ? ""
@@ -712,6 +713,85 @@
     tick.setAttribute("aria-pressed", String(next));
     tick.title = next ? "Mark as unread" : "Mark as read";
     updateDone();
+  }
+
+  // ---------- remind me every day ----------
+
+  // An iCalendar file (RFC 5545) made in the browser: one event that repeats every day at the
+  // reader's chosen time and links to their page. The time is "floating" (no time zone), so it
+  // stays at 08:00 wherever the reader is. Nothing is sent anywhere.
+  const pad = (n) => String(n).padStart(2, "0");
+  const icsText = (s) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, "\\n");
+  const utf8 = new TextEncoder();
+
+  // Content lines stop at 75 octets and go on after CRLF and a space. Characters are never split.
+  function fold(line) {
+    const parts = [];
+    let part = "";
+    let size = 0;
+    for (const ch of line) {
+      const n = utf8.encode(ch).length;
+      if (size + n > (parts.length ? 74 : 75)) {
+        parts.push(part);
+        part = "";
+        size = 0;
+      }
+      part += ch;
+      size += n;
+    }
+    parts.push(part);
+    return parts.join("\r\n ");
+  }
+
+  function randomId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => pad(b.toString(16))).join("");
+  }
+
+  function reminderFile(time, now = new Date()) {
+    const [hour, minute] = time.split(":");
+    const field = fieldById(prefs.field);
+    const url = fieldUrl(prefs.field);
+    const what = `A few good reads${field ? ` for ${field.audience}` : ""}, new every morning: ${url}`;
+    const day = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+    const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      `PRODID:-//${SITE_NAME}//Daily reminder//EN`,
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      `UID:${randomId()}`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${day}T${hour}${minute}00`,
+      "DURATION:PT15M",
+      "RRULE:FREQ=DAILY",
+      `SUMMARY:${icsText(`${SITE_NAME}: today's reads`)}`,
+      `DESCRIPTION:${icsText(what)}`,
+      `URL:${url}`,
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      `DESCRIPTION:${icsText(`${SITE_NAME}: today's reads`)}`,
+      "TRIGGER:PT0S",
+      "END:VALARM",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ];
+    return lines.map(fold).join("\r\n") + "\r\n";
+  }
+
+  function downloadReminder() {
+    const picked = $("remind-time").value;
+    const time = /^\d{2}:\d{2}/.test(picked) ? picked.slice(0, 5) : "08:00";
+    const link = el("a");
+    link.href = URL.createObjectURL(new Blob([reminderFile(time)], { type: "text/calendar;charset=utf-8" }));
+    link.download = `${SITE_NAME.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-reminder.ics`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    $("remind-done").hidden = false;
   }
 
   // ---------- theme ----------
@@ -787,6 +867,7 @@
       else load();
     }));
     $("retry").addEventListener("click", andFocus(load));
+    $("remind-get").addEventListener("click", downloadReminder);
     $("more").addEventListener("click", () => {
       const before = document.querySelectorAll("#reads .read").length;
       extra += prefs.count;

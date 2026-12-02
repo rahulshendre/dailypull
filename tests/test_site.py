@@ -8,6 +8,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import shutil
 import socketserver
 import threading
@@ -602,3 +603,55 @@ def test_the_footer_waits_for_the_list_so_nothing_jumps(browser, site):
     })""")
     assert shift < 0.01
     ctx.close()
+
+
+def unfold_ics(raw: bytes) -> list[str]:
+    """Check the wire format of an iCalendar file (RFC 5545 section 3.1) and return its content lines."""
+    assert raw.endswith(b"\r\n")
+    assert raw.count(b"\n") == raw.count(b"\r\n") and raw.count(b"\r") == raw.count(b"\r\n")  # CRLF only
+    physical = raw[:-2].split(b"\r\n")
+    assert all(len(line) <= 75 for line in physical), [line for line in physical if len(line) > 75]
+    return raw.decode("utf-8").replace("\r\n ", "").split("\r\n")[:-1]
+
+
+def test_remind_me_every_day_makes_a_daily_calendar_event(page, site):
+    page.goto(site.url)
+    page.click(".field-pick[data-field='medicine']")
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.locator("#remind").is_visible()
+    page.click("#remind summary")
+    page.fill("#remind-time", "07:30")
+    with page.expect_download() as download:
+        page.click("#remind-get")
+    assert download.value.suggested_filename == "daily-pull-reminder.ics"
+    raw = Path(download.value.path()).read_bytes()
+    assert b"\r\n " in raw  # the long description is folded
+    lines = unfold_ics(raw)
+    assert lines[0] == "BEGIN:VCALENDAR" and lines[-1] == "END:VCALENDAR"
+    assert lines.count("BEGIN:VEVENT") == 1 and lines.count("END:VEVENT") == 1
+    event = lines[lines.index("BEGIN:VEVENT") + 1:lines.index("BEGIN:VALARM")]
+    props = dict(line.split(":", 1) for line in event)
+    assert "VERSION:2.0" in lines and any(line.startswith("PRODID:") for line in lines)
+    assert re.fullmatch(r"[0-9a-f-]{32,36}", props["UID"])
+    assert re.fullmatch(r"\d{8}T\d{6}Z", props["DTSTAMP"])  # UTC
+    assert re.fullmatch(r"\d{8}T073000", props["DTSTART"])  # floating: no Z, no TZID
+    assert props["RRULE"] == "FREQ=DAILY"
+    assert props["SUMMARY"] == "Daily Pull: today's reads"
+    assert props["URL"] == site.url + "medicine/"
+    assert props["DESCRIPTION"] == ("A few good reads for doctors\\, nurses and med students\\, new every morning: "
+                                    + site.url + "medicine/")
+    assert "TRIGGER:PT0S" in lines
+    assert page.locator("#remind-done").is_visible()
+
+    with page.expect_download() as again:
+        page.click("#remind-get")
+    second = dict(line.split(":", 1) for line in unfold_ics(Path(again.value.path()).read_bytes())
+                  if line.startswith("UID:"))
+    assert second["UID"] != props["UID"]
+    assert page.errors == []
+
+
+def test_remind_shows_only_with_the_list(page, site):
+    page.goto(site.url)
+    page.wait_for_selector("#view-field:not([hidden])")
+    assert page.locator("#remind").is_hidden()

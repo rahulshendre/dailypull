@@ -187,6 +187,14 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 /* ---------- footer ---------- */
 .foot { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 .foot p { margin: 0 0 6px; }
+.remind { margin: 0 0 6px; }
+.remind summary { cursor: pointer; color: var(--link); text-decoration: underline; width: max-content; }
+.remind[open] summary { margin-bottom: 4px; }
+.remind-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 8px; }
+.remind input {
+  min-height: 40px; padding: 0 8px; font: inherit; font-size: 15px; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--btn-border); border-radius: 3px;
+}
 kbd { font: 12px Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
 .noscript { max-width: 660px; margin: 48px auto; padding: 0 20px; }
 

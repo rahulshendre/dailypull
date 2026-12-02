@@ -103,6 +103,16 @@
     <p id="foot-sources">Ranked by people, not AI: votes on Hacker News, Lobsters, Tildes, GitHub and Mastodon, picks from newsletter editors, and hundreds of blogs, journals and magazines.</p>
     <p>No account, no email, no tracking. Your topics and what you've read stay in this browser.</p>
     <p id="foot-feed" hidden></p>
+    <details class="remind" id="remind" hidden>
+      <summary>Remind me every day</summary>
+      <div class="remind-row">
+        <label for="remind-time">At</label>
+        <input type="time" id="remind-time" value="08:00">
+        <button class="button" type="button" id="remind-get">Add to calendar</button>
+      </div>
+      <p>You get a calendar file with one event that repeats daily and links to this page. It is made in your browser. Nothing is sent or stored.</p>
+      <p id="remind-done" role="status" hidden>Open the file to add the event to your calendar.</p>
+    </details>
     <p class="keys" id="keys" hidden>Keys: <kbd>j</kbd> <kbd>k</kbd> move, <kbd>o</kbd> open, <kbd>x</kbd> mark read.</p>
   </footer>
 </div>
