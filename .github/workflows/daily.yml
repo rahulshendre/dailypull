@@ -24,17 +24,19 @@ jobs:
     outputs:
       built: ${{ steps.live.outputs.built }}
     steps:
+      # A failed step here must not fail the job: the build would then be skipped.
       - name: Read the Pages address
         id: pages
+        continue-on-error: true
         uses: actions/configure-pages@v6
 
-      # A failed fetch counts as "not built", so a broken check never blocks a build.
+      # A failed fetch (or no address) counts as "not built", so a broken check never blocks a build.
       - name: Is today's list already live?
         id: live
         run: |
           live=$(curl -fsS --max-time 20 "${{ steps.pages.outputs.base_url }}/data/today.json?t=$(date +%s)" | jq -r .date) || live=none
           today=$(date -u +%F)
-          echo "Live list: $live, today (UTC): $today"
+          echo "Live list: ${live:-none}, today (UTC): $today"
           if [ "$live" = "$today" ]; then echo "built=true" >> "$GITHUB_OUTPUT"; fi
 
   build:
