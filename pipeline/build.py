@@ -140,6 +140,14 @@ def classic_item(c: dict, minutes: dict | None = None) -> dict:
     }
 
 
+def human_share(selected: list[dict], field: dict) -> float:
+    """Share of a field's picks that people voted for or an editor picked: how far "ranked by
+    people" holds for that field today. 0 when the field has no picks."""
+    topics = set(field["topics"])
+    mine = [s for s in selected if topics & set(s["topics"])]
+    return round(sum(rank.people_vouched(s["cand"]) for s in mine) / len(mine), 2) if mine else 0.0
+
+
 def assemble(selected: list[dict], classic_picks: list[dict], considered: int, status: dict,
              now: dt.datetime, minutes: dict | None = None) -> dict:
     """The page data. `minutes` is {url: reading minutes}; links without one show no time."""
@@ -152,7 +160,8 @@ def assemble(selected: list[dict], classic_picks: list[dict], considered: int, s
         "considered": considered,
         "source_count": len(ok_sources),
         "topics": config.TOPICS,
-        "fields": [{"id": f["id"], "label": f["label"], "topics": list(f["topics"])} for f in FIELDS],
+        "fields": [{"id": f["id"], "label": f["label"], "topics": list(f["topics"]),
+                    "human_share": human_share(selected, f)} for f in FIELDS],
         "picks": [pick_item(s, minutes) for s in selected],
         "classics": [classic_item(c, minutes) for c in classic_picks],
     }

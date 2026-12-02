@@ -62,6 +62,9 @@ def test_build_writes_valid_page_data(tmp_path, fake_sources):
     assert doc["topics"] == config.TOPICS
     assert [f["id"] for f in doc["fields"]] == [f["id"] for f in FIELDS]
     assert all(set(f["topics"]) <= set(config.TOPICS) for f in doc["fields"])
+    # Every fake story has votes, so every field with picks is fully ranked by people.
+    share = {f["id"]: f["human_share"] for f in doc["fields"]}
+    assert share["engineering"] == 1.0 and set(share.values()) <= {0.0, 1.0}
     assert 10 <= len(doc["picks"]) <= config.MAX_PICKS
     scores = [p["score"] for p in doc["picks"]]
     assert scores == sorted(scores, reverse=True)
@@ -99,6 +102,19 @@ def test_build_writes_valid_page_data(tmp_path, fake_sources):
     second = json.loads((out / "today.json").read_text())
     assert not {p["url"] for p in second["picks"]} & {p["url"] for p in doc["picks"]}
     assert not {c["url"] for c in second["classics"]} & {c["url"] for c in doc["classics"]}
+
+
+def test_human_share_is_the_part_of_a_field_people_vouched_for():
+    def sel(source, topic, points=0, editors=()):
+        c = sources.candidate(source, "A title", f"https://{topic}.example.com/x", points=points, editors=editors)
+        return {"cand": c, "topics": [topic], "score": 5.0}
+
+    selected = [sel("Hacker News", "ai", points=200), sel("Some blog", "web"),
+                sel("Some blog", "backend", editors=["Postgres Weekly"]), sel("Some blog", "markets")]
+    field = {f["id"]: f for f in FIELDS}
+    assert build.human_share(selected, field["engineering"]) == 0.67
+    assert build.human_share(selected, field["finance"]) == 0.0
+    assert build.human_share(selected, field["film"]) == 0.0  # no picks at all
 
 
 def test_build_refuses_to_publish_when_sources_are_broken(tmp_path, fake_sources, monkeypatch):
