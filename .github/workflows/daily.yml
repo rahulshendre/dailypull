@@ -42,6 +42,9 @@ jobs:
     if: needs.check.outputs.built != 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      date: ${{ steps.list.outputs.date }}
+      base_url: ${{ steps.pages.outputs.base_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -67,11 +70,14 @@ jobs:
       # The live health report carries feed history from one build to the next. When it is
       # missing (the first run, or the site is down) the build starts a fresh one.
       - name: Build today's list, field pages and feeds
+        id: list
         env:
           REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
           REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
           DAILYPULL_SITE_URL: ${{ steps.pages.outputs.base_url }}/
-        run: python -m pipeline.build --previous-health "${DAILYPULL_SITE_URL}data/health.json"
+        run: |
+          python -m pipeline.build --previous-health "${DAILYPULL_SITE_URL}data/health.json"
+          echo "date=$(jq -r .date site/data/today.json)" >> "$GITHUB_OUTPUT"
 
       - name: Save history
         uses: actions/cache/save@v6
@@ -99,3 +105,50 @@ jobs:
       - name: Publish to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  # Commits a small copy of each day's list to archive/<year>/<month>-<day>.json on main. It is
+  # the record for dated pages later, and the daily commit keeps the repository active: GitHub
+  # turns off the schedule of a public repository after 60 days without activity. Pushes made
+  # with the workflow's token do not start other workflows, so CI does not run for them.
+  archive:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      # Archive what readers got. The new deploy can take a moment to reach every Pages server.
+      - name: Read the list that went live
+        env:
+          LIVE: ${{ needs.build.outputs.base_url }}/data/today.json
+          DAY: ${{ needs.build.outputs.date }}
+        run: |
+          for try in 1 2 3 4 5 6; do
+            curl -fsS --max-time 30 "$LIVE?t=$(date +%s)" -o "$RUNNER_TEMP/today.json" &&
+              [ "$(jq -r .date "$RUNNER_TEMP/today.json")" = "$DAY" ] && exit 0
+            sleep 20
+          done
+          echo "The live list never showed $DAY"
+          exit 1
+
+      - name: Commit it to archive/
+        env:
+          DAY: ${{ needs.build.outputs.date }}
+        run: |
+          file=$(python3 -m pipeline.archive "$RUNNER_TEMP/today.json" --date "$DAY")
+          if [ -z "$file" ]; then echo "$DAY is already archived"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$file"
+          git commit -m "chore: archive $DAY"
+          # Someone may push to main at the same moment: take their commits and try again.
+          for try in 1 2 3 4 5; do
+            git push origin HEAD:main && exit 0
+            sleep $((try * 10))
+            git pull --rebase origin main
+          done
+          exit 1

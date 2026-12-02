@@ -183,6 +183,8 @@ pipeline/
   build.py       runs the pipeline and writes site/data/today.json
   publish.py     one list (data/<field>.json), page (<field>/) and RSS feed per field
   health.py      warnings for silent sources and data/health.json, the feed health report
+  archive.py     turns a day's list into its small archive file
+archive/         every day's reads (field, topic, title, link, source), committed by daily.yml
 site/
   index.html     the page
   assets/        app.js, theme.js, style.css, favicon
@@ -190,7 +192,7 @@ site/
 tests/           unit tests, Playwright browser tests, fixtures
 .github/workflows/
   ci.yml         tests on every push and pull request
-  daily.yml      daily build and deploy
+  daily.yml      daily build, deploy and archive commit
 ```
 
 ## Contributing
