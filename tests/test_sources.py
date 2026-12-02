@@ -35,6 +35,20 @@ def test_parse_feed_keeps_only_fresh_absolute_links():
     assert item["kind"] == "newsletter"
 
 
+def test_parse_feed_keeps_the_feeds_own_categories():
+    rss = """<rss version="2.0"><channel><title>T</title>
+    <item><title>AWS re:Invent, Structural Security</title><link>https://stratechery.com/2026/aws</link>
+      <pubDate>Wed, 25 Nov 2026 10:00:00 GMT</pubDate><category><![CDATA[Daily Update]]></category></item>
+    </channel></rss>"""
+    atom = """<feed xmlns="http://www.w3.org/2005/Atom"><title>T</title>
+    <entry><title>Usability Testing 101</title><link href="https://www.nngroup.com/articles/ut-101/"/>
+      <updated>2026-11-25T10:00:00Z</updated><category term="Article"/><category term="UX  Research"/></entry>
+    </feed>"""
+    assert sources.parse_feed("Stratechery", rss, [], now=NOW)[0]["categories"] == ["daily update"]
+    assert sources.parse_feed("NN/g", atom, [], now=NOW)[0]["categories"] == ["article", "ux research"]
+    assert sources.parse_feed("Blog", RSS, [], now=NOW)[0]["categories"] == []
+
+
 def test_parse_feed_caps_items_per_feed():
     entries = "".join(
         f"<item><title>Post {n}</title><link>https://example.com/{n}</link>"

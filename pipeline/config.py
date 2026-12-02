@@ -136,7 +136,37 @@ NOISE_TITLES = [r"who is hiring", r"who wants to be hired", r"seeking freelancer
                 r"\b(black friday|cyber monday|prime day)\b", r"\blimited[- ]time\b", r"\b\d+[- ]hours? only\b",
                 r"\b\d+% off\b", r"\bwebinar\b", r"^friday squid blogging", r"#\w+.*#\w+",
                 # explicit content and one-line obituaries ("Name, RIP")
-                r"\bporn\b", r",\s*rip\s*$"]
+                r"\bporn\b", r",\s*rip\s*$",
+                # job ads, fundraisers and course sales: news about the source, not a read
+                r"^job openings?\b", r"^we(.?re| are) hiring\b", r"\bis hiring\s*!?$", r"\(yc [a-z]\d+\) is hiring\b",
+                r"\bfundraiser\b", r"\blast call for enrol?lment\b",
+                # paid posts marked in the title: LWN "[$]", STAT+, Monevator "[Members]"
+                r"^\[\$\]", r"^stat\+:", r"\[members?\]",
+                # gambling placements
+                r"\bbetting platforms?\b", r"\bsportsbooks?\b", r"\bonline casinos?\b"]
+
+# Feed categories (RSS <category>, Atom <category term>) that mark a post as not a read: for
+# subscribers only, paid for by an advertiser, a sale or a job ad. Matched lowercased and whole.
+# Jane Friedman labels paid posts "Premium Content", Remap "Subscriber Only", Grist "Sponsored".
+SKIP_CATEGORIES = {
+    "premium content", "subscriber only", "subscribers only", "members only", "member exclusive",
+    "paid post", "sponsored", "sponsored content", "sponsored post", "sponsored posts", "sponsor",
+    "partner content", "partner-content", "advertorial", "advertisement feature", "press release",
+    "press releases", "deals", "sale", "gift guide", "gift guides", "giveaways", "job_listing", "job listing",
+    "job listings", "job opening", "job openings", "webinar", "webinars",
+}
+# Categories that mean that for one source only. Stratechery's "Daily Update" is for subscribers;
+# at Nielsen Norman Group "Announcement" is a job ad and "Event" a conference sale; "Jobs" at
+# Statistical Modeling and Azimuth are job ads. Elsewhere the same words label real articles.
+SKIP_SOURCE_CATEGORIES = {
+    "Stratechery": {"daily update"},
+    "Nielsen Norman Group": {"announcement", "event"},
+    "Statistical Modeling": {"jobs"},
+    "Azimuth": {"jobs"},
+    "Monevator": {"membership"},
+    "Tearsheet": {"partner", "announcement"},
+    "Digital Production": {"subscribers"},
+}
 
 # General news and consumer tech sites. Their stories reach every feed, but they are news, not
 # reads: kept only when people voted for them on Hacker News, Lobsters or Tildes or an editor

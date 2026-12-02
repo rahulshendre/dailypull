@@ -190,6 +190,50 @@ def test_general_news_starts_lower():
     assert not rank.is_general_news("https://bbc-engineering.example.com/post")
 
 
+def test_job_ads_fundraisers_and_paid_posts_are_dropped():
+    for title in ["We’re hiring a Finance and Operations Manager", "We are hiring a designer",
+                  "Job Opening: Senior Experience Designer (Remote, Full-time; Europe)",
+                  "Survey Statistics: Blue Rose Research is hiring !", "Acme (YC W24) Is Hiring Founding Engineers",
+                  "Episode 169: Our Winter Fundraiser", "The Launch of Our End-of-Year Fundraiser!",
+                  "[$] Hardening system-call dispatch", "STAT+: At Epic, Judy Faulkner is firmly in control",
+                  "Five questions to ask about the Anthropic IPO [Members]",
+                  "LAST CALL FOR ENROLLMENT: AI Engineering Fundamentals",
+                  "What Separates Long-Standing Betting Platforms From Short-Lived Scams?"]:
+        assert not rank.keep(cand(title)), title
+    # The same words inside a real read stay.
+    for title in ["He Helped Build Grok. Now He’s Betting Against the Labs.", "How to Interview and Hire ML Engineers",
+                  "Latest Fundraising Efforts Show OpenAI & Anthropic on Divergent Paths",
+                  "State of the tech job market: late 2026", "Why nobody is hiring junior engineers now",
+                  "How STAT got inside Epic Systems", "Making sense of the $ sign in shell scripts"]:
+        assert rank.keep(cand(title)), title
+
+
+def test_feed_categories_drop_paid_posts_ads_and_job_ads():
+    def labelled(source, *labels):
+        c = cand("A perfectly normal title", source=source)
+        c["categories"] = list(labels)
+        return c
+
+    assert not rank.keep(labelled("Jane Friedman", "ai", "premium content"))
+    assert not rank.keep(labelled("Grist", "sponsored"))
+    assert not rank.keep(labelled("Remap", "feature", "subscriber only"))
+    assert rank.keep(labelled("Jane Friedman", "fiction craft", "free"))
+    # Some labels only mean "not a read" at one source.
+    assert not rank.keep(labelled("Stratechery", "daily update", "interviews"))
+    assert rank.keep(labelled("Stratechery", "articles"))
+    assert not rank.keep(labelled("Nielsen Norman Group", "announcement"))
+    assert rank.keep(labelled("Nielsen Norman Group", "article"))
+    assert not rank.keep(labelled("Statistical Modeling", "bayesian statistics", "jobs"))
+    assert rank.keep(labelled("Stack Overflow Blog", "jobs"))  # an article about the job market
+
+
+def test_source_specific_categories_name_real_sources():
+    names = {spec[0] for spec in config.FEEDS}
+    assert set(config.SKIP_SOURCE_CATEGORIES) <= names
+    assert all(label == label.lower() for labels in config.SKIP_SOURCE_CATEGORIES.values() for label in labels)
+    assert all(label == label.lower() for label in config.SKIP_CATEGORIES)
+
+
 def test_sponsor_posts_are_dropped():
     assert not rank.keep(cand("Sponsor: AnyPost"))
     assert not rank.keep(cand("Grab the Best Black Friday Deals on 3D Tools"))

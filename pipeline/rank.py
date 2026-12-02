@@ -129,12 +129,18 @@ def people_vouched(c: dict) -> bool:
     return bool(c["editors"]) or any(c["votes"].get(site, 0) > 0 for site in config.VOUCHING_VOTES)
 
 
+def not_a_read(c: dict) -> bool:
+    """The feed itself says the post is for subscribers, an ad or a job post."""
+    labels = set(c.get("categories", ()))
+    return bool(labels & (config.SKIP_CATEGORIES | config.SKIP_SOURCE_CATEGORIES.get(c["source"], set())))
+
+
 def keep(c: dict) -> bool:
     title = c["title"]
     if is_general_news(c["url"]) and not people_vouched(c):
         return False
     return (len(title) >= 8 and not _POLITICS.search(title) and not _NOISE.search(title)
-            and is_english(c))
+            and not not_a_read(c) and is_english(c))
 
 
 # ---------- scores ----------
