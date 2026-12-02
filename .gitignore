@@ -7,8 +7,11 @@ site/data/
 *.tmp
 .DS_Store
 .env
-# written by the daily build: one page and feed per field, the all-fields feed and the app manifest
+# written by the daily build: one page and feed per field, the all-fields feed, the app manifest,
+# the sitemap and robots.txt
 /site/*/index.html
 /site/*/feed.xml
 /site/feed.xml
 /site/manifest.webmanifest
+/site/sitemap.xml
+/site/robots.txt
