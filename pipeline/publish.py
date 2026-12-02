@@ -5,6 +5,7 @@
 - <field>/index.html: a page per field at a clean address (/design/, /medicine/). It is the
   same page as the home page, told which field it is, with its own title and link preview.
 - <field>/feed.xml and feed.xml: RSS, so a field can be followed in any feed reader.
+- manifest.webmanifest: so the site installs to a home screen as an app.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ from xml.sax.saxutils import escape
 
 from .fields import FIELDS
 
+# The site's name. site/assets/app.js has the same constant; scripts/make_cards.py reads this one.
+SITE_NAME = "Daily Pull"
 FEED_ITEMS = 10  # newest picks per feed; tomorrow's build brings the next ones
 
 
@@ -106,6 +109,28 @@ def render_feed(doc: dict, site_url: str, field: dict | None = None) -> str:
             + "".join(items) + "</channel></rss>\n")
 
 
+def render_manifest() -> str:
+    """The web app manifest, at the site root. The app opens the home page, which goes on to the
+    reader's own field page."""
+    def icon(name: str, size: int, **more: str) -> dict:
+        return {"src": f"assets/icons/{name}", "sizes": f"{size}x{size}", "type": "image/png", **more}
+
+    manifest = {
+        "name": SITE_NAME,
+        "short_name": SITE_NAME,
+        "description": "A few good reads for your work, every day.",
+        "id": "./",
+        "start_url": "./",
+        "scope": "./",
+        "display": "standalone",
+        "background_color": "#FFFFFF",
+        "theme_color": "#FFFFFF",
+        "icons": [icon("icon-192.png", 192), icon("icon-512.png", 512),
+                  icon("maskable-512.png", 512, purpose="maskable")],
+    }
+    return json.dumps(manifest, indent=2) + "\n"
+
+
 def write_site(doc: dict, site_dir: Path, site_url: str) -> None:
     """Field pages and feeds next to the home page. Needs site/index.html as the page template."""
     template = (site_dir / "index.html").read_text()
@@ -115,3 +140,4 @@ def write_site(doc: dict, site_dir: Path, site_url: str) -> None:
         (folder / "index.html").write_text(render_page(template, field))
         (folder / "feed.xml").write_text(render_feed(doc, site_url, field))
     (site_dir / "feed.xml").write_text(render_feed(doc, site_url))
+    (site_dir / "manifest.webmanifest").write_text(render_manifest())

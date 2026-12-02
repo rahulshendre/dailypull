@@ -708,6 +708,9 @@
     const id = li.dataset.id;
     const next = value === undefined ? !isRead(id) : value;
     setRead(id, next);
+    // Someone reading a shared field page gets it back next time, from the home page or an
+    // installed app too. Saved topics from another field are never replaced.
+    if (next && PAGE_FIELD && !store.get(PREFS_KEY, null)) store.set(PREFS_KEY, prefs);
     li.classList.toggle("is-read", next);
     const tick = li.querySelector(".tick");
     tick.setAttribute("aria-pressed", String(next));
@@ -804,6 +807,12 @@
     const button = $("theme-toggle");
     button.textContent = next === "dark" ? "Dark" : "Light";
     button.setAttribute("aria-label", `Switch to the ${next} theme`);
+    // The browser bar (and an installed app's title bar) follows a theme the reader picked,
+    // not only the system one.
+    if (document.documentElement.dataset.theme) {
+      const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = bg; });
+    }
   }
 
   function setTheme(theme) {

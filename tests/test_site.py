@@ -655,3 +655,60 @@ def test_remind_shows_only_with_the_list(page, site):
     page.goto(site.url)
     page.wait_for_selector("#view-field:not([hidden])")
     assert page.locator("#remind").is_hidden()
+
+
+def png_size(path: Path) -> tuple[int, int]:
+    head = path.read_bytes()[:24]
+    assert head[:8] == b"\x89PNG\r\n\x1a\n"
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def test_the_site_installs_to_a_home_screen(page, site):
+    page.goto(site.url + "design/")  # a field page finds the one manifest at the site root
+    page.wait_for_selector("#view-today:not([hidden]), #empty")
+    href = page.evaluate("document.querySelector('link[rel=manifest]').href")
+    assert href == site.url + "manifest.webmanifest"
+    manifest = page.request.get(href).json()
+    assert manifest["name"] == manifest["short_name"] == publish.SITE_NAME
+    assert manifest["start_url"] == "./" and manifest["display"] == "standalone"
+    assert manifest["theme_color"] == manifest["background_color"] == "#FFFFFF"
+    for icon in manifest["icons"]:
+        width, height = png_size(site.root / icon["src"])
+        assert icon["sizes"] == f"{width}x{height}" and icon["type"] == "image/png"
+    assert {i.get("purpose", "any") for i in manifest["icons"]} == {"any", "maskable"}
+    touch = page.evaluate("document.querySelector('link[rel=apple-touch-icon]').href")
+    assert touch == site.url + "assets/icons/apple-touch-icon.png"
+    assert png_size(site.root / "assets/icons/apple-touch-icon.png") == (180, 180)
+
+
+def test_the_browser_bar_follows_the_theme_the_reader_picks(page, site):
+    page.goto(site.url)
+    page.wait_for_selector("#view-field:not([hidden])")
+    colors = lambda: page.eval_on_selector_all("meta[name=theme-color]", "ms => ms.map((m) => m.content)")
+    assert colors() == ["#FFFFFF", "#000000"]  # light and dark, from the system
+    page.click("#theme-toggle")
+    assert colors() == ["#000000", "#000000"]
+    page.reload()
+    page.wait_for_selector("#view-field:not([hidden])")
+    assert colors() == ["#000000", "#000000"]
+
+
+def test_reading_on_a_shared_field_page_remembers_the_field(page, site):
+    page.goto(site.url + "engineering/")
+    page.wait_for_selector("#view-today:not([hidden])")
+    page.click("#reads .tick")
+    prefs = page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1'))")
+    assert prefs == {"field": "engineering", "topics": list(TOPICS), "count": 3}
+    page.goto(site.url)
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.url == site.url + "engineering/"
+
+
+def test_reading_another_field_never_replaces_saved_topics(page, site):
+    page.goto(site.url)
+    setup(page, field="design", topics=("Typography",))
+    saved = page.evaluate("localStorage.getItem('dp.prefs.v1')")
+    page.goto(site.url + "engineering/")
+    page.wait_for_selector("#view-today:not([hidden])")
+    page.click("#reads .tick")
+    assert page.evaluate("localStorage.getItem('dp.prefs.v1')") == saved
