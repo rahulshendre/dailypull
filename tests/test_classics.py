@@ -1,4 +1,5 @@
 import asyncio
+import datetime as dt
 
 import httpx
 
@@ -37,16 +38,52 @@ def test_reposts_add_up_and_the_best_post_is_kept():
     assert c["discussion"].endswith("id=2")
 
 
-def test_pick_gives_one_unseen_classic_per_topic():
+def day_for(topic):
+    """A date on which `topic` has its turn in its field."""
+    field = next(f for f in config.FIELDS if topic in f["topics"])
+    start = dt.date(2026, 12, 1)
+    return next(start + dt.timedelta(days=n) for n in range(30)
+                if (start + dt.timedelta(days=n)).toordinal() % len(field["topics"]) ==
+                list(field["topics"]).index(topic))
+
+
+def test_pick_gives_one_unseen_classic_per_field_and_topics_take_turns():
     items = classics.parse_hits([
         hit(1, "Let's Build a Simple Database (2017)", "https://a.example/db", 900),
         hit(2, "What ORMs have taught me: just learn SQL (2014)", "https://b.example/orm", 800),
         hit(3, "Knightmare: A DevOps Cautionary Tale (2014)", "https://c.example/knight", 500),
+        hit(4, "If the moon were only 1 pixel: A tediously accurate solar system model (2014)",
+           "https://d.example/pixel", 700),
     ], this_year=2026)
-    picked = classics.pick(items, seen={"https://a.example/db": "2026-01-01"})
-    by_topic = {c["topics"][0]: c["title"] for c in picked}
-    assert by_topic == {"backend": "What ORMs have taught me: just learn SQL",
-                        "devops": "Knightmare: A DevOps Cautionary Tale"}
+    seen = {"https://a.example/db": "2026-01-01"}
+    picked = classics.pick(items, seen, today=day_for("backend"))
+    assert [(c["title"], c["topics"]) for c in picked] == [
+        ("What ORMs have taught me: just learn SQL", ["backend"]),
+        ("If the moon were only 1 pixel: A tediously accurate solar system model", ["planetary"])]
+    # Another day, another engineering topic gets its turn.
+    picked = classics.pick(items, seen, today=day_for("devops"))
+    assert picked[0]["title"] == "Knightmare: A DevOps Cautionary Tale"
+    # A topic with nothing left passes its turn to the next topic of the field.
+    picked = classics.pick(items, seen, today=day_for("cloud"))
+    assert (picked[0]["title"], picked[0]["topics"]) == ("What ORMs have taught me: just learn SQL", ["backend"])
+
+
+def test_a_classic_carries_every_topic_of_its_field_it_matches():
+    items = classics.parse_hits([hit(1, "Rust and Postgres in production (2015)", "https://a.example/x", 900)],
+                                this_year=2026)
+    [c] = classics.pick(items, {}, today=day_for("backend"))
+    assert c["topics"] == ["backend", "languages"]
+
+
+def test_links_to_a_home_page_are_not_classics():
+    out = classics.parse_hits([
+        hit(1, "A brief rant on the future of interaction design (2011)",
+            "http://worrydream.com/#!/LearnableProgramming", 900),
+        hit(2, "Choose Boring Technology (2015)", "https://boringtechnology.club/", 900),
+        hit(3, "Old WordPress essay (2010)", "https://blog.example/?p=123", 900),
+        hit(4, "Old essay on a path (2010)", "https://blog.example/essay", 900),
+    ], this_year=2026)
+    assert [c["url"] for c in out] == ["https://blog.example/?p=123", "https://blog.example/essay"]
 
 
 def test_gather_searches_every_year_and_survives_failures():
@@ -57,7 +94,7 @@ def test_gather_searches_every_year_and_survives_failures():
         asked.append(int(year))
         if year == "2015":
             return httpx.Response(200, json={"hits": [hit(9, "Choose Boring Technology (2015)",
-                                                          "https://boringtechnology.club", 1500)]})
+                                                          "https://mcfunley.com/choose-boring-technology", 1500)]})
         if year == "2016":
             return httpx.Response(500)
         return httpx.Response(200, json={"hits": []})

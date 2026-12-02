@@ -33,7 +33,7 @@ def community(source: str) -> str:
 
 
 def candidate(source, title, url, *, text="", points=0, comments=0, published=None,
-              discussion=None, hints=(), kind="article", prior=None, editors=()) -> dict:
+              discussion=None, hints=(), kind="article", prior=None, editors=(), categories=()) -> dict:
     site = community(source)
     votes = {site: int(points or 0)} if site in config.VOTE_SCALE else {}
     return {
@@ -51,6 +51,7 @@ def candidate(source, title, url, *, text="", points=0, comments=0, published=No
         "votes": votes,                 # site -> points, only for voting sites
         "editors": list(editors),       # newsletters whose editors linked it
         "places": [site],               # independent places the link was seen (sites, editors, blogs)
+        "categories": [clean_text(t, 80).lower() for t in categories if t],  # the feed's own labels
     }
 
 
@@ -109,11 +110,16 @@ def parse_feed(name: str, body: str, hints, now: float | None = None, prior: flo
         link = entry.get("link", "")
         if not link.startswith("http"):
             continue
+        # A YouTube Short is a clip, not a watch. A video nobody has seen yet is a stream or
+        # premiere that has not started.
+        if "/shorts/" in link or (entry.get("media_statistics") or {}).get("views") == "0":
+            continue
         summary = entry.get("summary", "")
         if not summary and entry.get("content"):
             summary = entry["content"][0].get("value", "")
+        categories = [t.get("term") or t.get("label") or "" for t in entry.get("tags") or []]
         out.append(candidate(name, entry.get("title", ""), link, text=summary, published=published,
-                             hints=hints, kind=kind, prior=prior))
+                             hints=hints, kind=kind, prior=prior, categories=categories))
         if len(out) >= config.PER_FEED:
             break
     return out

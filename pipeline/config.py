@@ -106,6 +106,7 @@ AGREEMENT_MAX = 4.0
 CLICKBAIT_PENALTY = 3.0
 FLAMEWAR_PENALTY = 2.0     # far more comments than votes usually means an argument, not a read
 AGE_PENALTY_PER_DAY = 0.3  # for blog posts and editors' picks
+VIDEO_PRIOR_PENALTY = 1.0  # a video without votes starts this far below its channel's prior
 SOURCE_PENALTY = 0.8       # each extra pick from the same source in a field costs this much, to keep lists varied
 HN_WINDOW_HOURS = 48       # Hacker News stories from the last two days...
 HN_MIN_POINTS = 60         # ...that at least this many people voted for
@@ -136,7 +137,37 @@ NOISE_TITLES = [r"who is hiring", r"who wants to be hired", r"seeking freelancer
                 r"\b(black friday|cyber monday|prime day)\b", r"\blimited[- ]time\b", r"\b\d+[- ]hours? only\b",
                 r"\b\d+% off\b", r"\bwebinar\b", r"^friday squid blogging", r"#\w+.*#\w+",
                 # explicit content and one-line obituaries ("Name, RIP")
-                r"\bporn\b", r",\s*rip\s*$"]
+                r"\bporn\b", r",\s*rip\s*$",
+                # job ads, fundraisers and course sales: news about the source, not a read
+                r"^job openings?\b", r"^we(.?re| are) hiring\b", r"\bis hiring\s*!?$", r"\(yc [a-z]\d+\) is hiring\b",
+                r"\bfundraiser\b", r"\blast call for enrol?lment\b",
+                # paid posts marked in the title: LWN "[$]", STAT+, Monevator "[Members]"
+                r"^\[\$\]", r"^stat\+:", r"\[members?\]",
+                # gambling placements
+                r"\bbetting platforms?\b", r"\bsportsbooks?\b", r"\bonline casinos?\b"]
+
+# Feed categories (RSS <category>, Atom <category term>) that mark a post as not a read: for
+# subscribers only, paid for by an advertiser, a sale or a job ad. Matched lowercased and whole.
+# Jane Friedman labels paid posts "Premium Content", Remap "Subscriber Only", Grist "Sponsored".
+SKIP_CATEGORIES = {
+    "premium content", "subscriber only", "subscribers only", "members only", "member exclusive",
+    "paid post", "sponsored", "sponsored content", "sponsored post", "sponsored posts", "sponsor",
+    "partner content", "partner-content", "advertorial", "advertisement feature", "press release",
+    "press releases", "deals", "sale", "gift guide", "gift guides", "giveaways", "job_listing", "job listing",
+    "job listings", "job opening", "job openings", "webinar", "webinars",
+}
+# Categories that mean that for one source only. Stratechery's "Daily Update" is for subscribers;
+# at Nielsen Norman Group "Announcement" is a job ad and "Event" a conference sale; "Jobs" at
+# Statistical Modeling and Azimuth are job ads. Elsewhere the same words label real articles.
+SKIP_SOURCE_CATEGORIES = {
+    "Stratechery": {"daily update"},
+    "Nielsen Norman Group": {"announcement", "event"},
+    "Statistical Modeling": {"jobs"},
+    "Azimuth": {"jobs"},
+    "Monevator": {"membership"},
+    "Tearsheet": {"partner", "announcement"},
+    "Digital Production": {"subscribers"},
+}
 
 # General news and consumer tech sites. Their stories reach every feed, but they are news, not
 # reads: kept only when people voted for them on Hacker News, Lobsters or Tildes or an editor
@@ -151,6 +182,11 @@ GENERAL_NEWS = {
     "gizmodo.com", "mashable.com", "cnet.com", "techradar.com", "techdirt.com", "futurism.com",
 }
 VOUCHING_VOTES = ("Hacker News", "Lobsters", "Tildes")
+# A vouched link ranks ahead of the rest of its topic from this score on: the top four fifths of
+# the day's Hacker News or Lobsters stories, about the top half of Tildes posts, an editor's pick
+# from the last day or two. Below it (two votes on Lobsters, a week-old pick) a link competes on
+# its score: on 2 December a strict rule put EMCrit and First10EM under a BBC story.
+VOUCHED_MIN_SCORE = 5.0
 GENERAL_NEWS_PENALTY = 2.0
 # Lowered, not dropped.
 CLICKBAIT = [r"^\d+\s+(things|ways|tips|reasons|tools|mistakes|habits|secrets|tricks|lessons|libraries|books)\b",
@@ -168,4 +204,11 @@ CLASSIC_HISTORY_DAYS = 3650     # each classic is shown once
 # A classic with these words, or any engineering keyword, stays out of fields that aren't about code.
 CLASSIC_CRAFT_WORDS = ["programmer", "programmers", "programming", "software", "engineer", "engineers",
                        "engineering", "code", "coding", "debugging", "bug", "bugs", "computer", "computers",
-                       "hacker", "hackers", "complexity"]
+                       "hacker", "hackers", "complexity", "emacs", "vim", "llvm", "lru", "freebsd"]
+# Keywords that in old Hacker News titles mostly mean something else ("Sega Saturn", "A Roadmap to
+# Interstellar Flight", "Animated Factorization", "LLVM for Grad Students", "The Hair Dryer
+# Incident"). Alone they place no classic; with a second keyword from the same field they count
+# ("Saturn's moon Titan"). "Moon", "cancer" and "CEO" stay strong: they were right more often.
+CLASSIC_WEAK_WORDS = ["saturn", "planet", "planets", "roadmap", "roadmaps", "battery", "batteries", "randomized",
+                      "student", "students", "animated", "incident"]
+CLASSIC_IDIOMS = [r"\bfor fun and profit\b"]  # "Smashing the Stack for Fun and Profit" is not about business

@@ -176,7 +176,11 @@ DATA = {
         "ml": ["llm", "llms", "language model", "language models", "machine learning", "deep learning", "neural network", "neural networks", "pytorch", "tensorflow",
                "jax", "reinforcement learning", "backpropagation", "gradient descent", "transformer", "transformers",
                "diffusion model", "diffusion models", "interpretability", "scaling laws", "pretraining",
-               "fine-tuning", "embeddings", "kaggle", "training data"],
+               "fine-tuning", "embeddings", "kaggle", "training data",
+               # model releases: on 2 December the day's top Hacker News story (1,756 points) said only
+               # "open-weights model" and reached no field
+               "open-weight", "open-weights", "open weights", "fine-tuned", "post-training", "post-trained",
+               "llama"],
         "dataeng": ["data engineering", "data engineer", "data pipeline", "data pipelines", "data warehouse",
                     "lakehouse", "etl", "dbt", "duckdb", "databricks", "apache spark", "pyspark", "parquet",
                     "apache iceberg", "airflow", "polars", "pandas", "dataframe", "dataframes", "analytics",
@@ -185,7 +189,8 @@ DATA = {
                   "probability", "causal inference", "a/b test", "a/b testing", "sample size", "forecasting",
                   "data science", "data scientist", "data scientists", "survey data", "polling"],
         "dataviz": ["data visualization", "data visualisation", "dataviz", "visualization", "visualisation",
-                    "infographic", "infographics", "chart", "charts", "plotting", "d3", "d3.js", "map design"],
+                    "infographic", "infographics", "chart", "charts", "plotting", "d3", "d3.js", "map design",
+                    "visualizing", "visualising"],
     },
     "feeds": [
         ("Towards Data Science", "https://towardsdatascience.com/feed", ["ml", "stats"], 4.0),
@@ -324,7 +329,8 @@ PRODUCT = {
     "feeds": [
         ("Lenny's Newsletter", "https://www.lennysnewsletter.com/feed", ["product", "growth"], 6.5),
         ("Stratechery", "https://stratechery.com/feed/", ["strategy"], 7.0),
-        ("Not Boring", "https://www.notboring.co/feed", ["strategy", "startups"], 5.5),
+        # Writes about anything, so no topics: only keywords place a post (and none drops it)
+        ("Not Boring", "https://www.notboring.co/feed", [], 5.5),
         ("Y Combinator", "https://www.ycombinator.com/blog/rss/", ["startups"], 5.5),
         ("SVPG", "https://www.svpg.com/feed/", ["product"], 7.0),
         ("Product Talk", "https://www.producttalk.org/feed/", ["product"], 6.5),
@@ -336,7 +342,8 @@ PRODUCT = {
         ("Platformer", "https://www.platformer.news/rss/", ["strategy"], 6.0),
         ("Big Technology", "https://www.bigtechnology.com/feed", ["strategy"], 5.5),
         ("The Generalist", "https://www.generalist.com/feed", ["strategy", "startups"], 6.0),
-        ("Daring Fireball", "https://daringfireball.net/feeds/main", ["strategy"], 5.0),
+        # Writes about anything, so no topics: only keywords place a post (and none drops it)
+        ("Daring Fireball", "https://daringfireball.net/feeds/main", [], 5.0),
         ("Newcomer", "https://www.newcomer.co/feed", ["startups"], 5.5),
         ("Hunter Walk", "https://hunterwalk.com/feed/", ["startups"], 6.0),
         ("SaaStr", "https://www.saastr.com/feed/", ["startups", "growth"], 4.0),
@@ -886,7 +893,8 @@ ARCHITECTURE = {
         ("City Observatory", "https://cityobservatory.org/feed/", ["cities"], 6.0),
         ("The Urbanist", "https://www.theurbanist.org/feed/", ["cities", "transport"], 4.5),
         ("Not Just Bikes", "https://www.youtube.com/feeds/videos.xml?channel_id=UC0intLFzLaudFG-xAvUEO-A", ["cities", "transport"], 6.0, "video"),
-        ("Works in Progress", "https://www.worksinprogress.news/feed", ["cities"], 6.5),
+        # Writes about anything, so no topics: only keywords place a post (and none drops it)
+        ("Works in Progress", "https://www.worksinprogress.news/feed", [], 6.5),
         ("Dezeen Interiors", "https://www.dezeen.com/interiors/feed/", ["homes"], 4.5),
         ("The Architectural Review", "https://www.architectural-review.com/feed", ["buildings"], 5.5),
         ("Architectural Record", "https://www.architecturalrecord.com/rss/articles", ["buildings"], 5.5),

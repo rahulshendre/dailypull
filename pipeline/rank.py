@@ -16,7 +16,7 @@ import time
 from collections import defaultdict
 from urllib.parse import urlparse
 
-from . import config
+from . import config, sources
 
 
 def _words(words) -> re.Pattern:
@@ -27,6 +27,8 @@ def _words(words) -> re.Pattern:
 _TOPIC_PATTERNS = {topic: _words(words) for topic, words in config.KEYWORDS.items()}
 CODE_FIELDS = {f["id"] for f in config.FIELDS if f.get("code")}
 _CRAFT = _words(config.CLASSIC_CRAFT_WORDS)
+_WEAK = set(config.CLASSIC_WEAK_WORDS)
+_IDIOMS = re.compile("|".join(config.CLASSIC_IDIOMS), re.I)
 _POLITICS = _words(config.POLITICS)
 _NOISE = re.compile("|".join(config.NOISE_TITLES), re.I)
 _CLICKBAIT = re.compile("|".join(config.CLICKBAIT), re.I)
@@ -96,8 +98,17 @@ def topics_for(c: dict) -> list[str]:
 
 def classic_topics(title: str) -> list[str]:
     """Topics for a classic. One about code ("... Functional Programming") stays in fields about code,
-    so a professor's programming guide never lands under Universities."""
-    topics = keyword_topics(title)
+    so a professor's programming guide never lands under Universities. A weak word ("Sega Saturn",
+    "A Roadmap to Interstellar Flight") places a classic only with a second keyword from the same field:
+    a classic is a third of a short list, so it must really be about the field."""
+    title = _IDIOMS.sub(" ", title)
+    found = {t: [w.lower() for w in p.findall(title)] for t, p in _TOPIC_PATTERNS.items()}
+    found = {t: words for t, words in found.items() if words}
+    per_field = defaultdict(set)
+    for t, words in found.items():
+        per_field[config.FIELD_OF[t]].update(words)
+    topics = _order({t: len(words) for t, words in found.items()
+                     if not set(words) <= _WEAK or len(per_field[config.FIELD_OF[t]]) >= 2})
     about_code = bool(_CRAFT.search(title)) or any(config.FIELD_OF[t] == "engineering" for t in topics)
     if about_code:
         topics = [t for t in topics if config.FIELD_OF[t] in CODE_FIELDS]
@@ -129,12 +140,18 @@ def people_vouched(c: dict) -> bool:
     return bool(c["editors"]) or any(c["votes"].get(site, 0) > 0 for site in config.VOUCHING_VOTES)
 
 
+def not_a_read(c: dict) -> bool:
+    """The feed itself says the post is for subscribers, an ad or a job post."""
+    labels = set(c.get("categories", ()))
+    return bool(labels & (config.SKIP_CATEGORIES | config.SKIP_SOURCE_CATEGORIES.get(c["source"], set())))
+
+
 def keep(c: dict) -> bool:
     title = c["title"]
     if is_general_news(c["url"]) and not people_vouched(c):
         return False
     return (len(title) >= 8 and not _POLITICS.search(title) and not _NOISE.search(title)
-            and is_english(c))
+            and not not_a_read(c) and is_english(c))
 
 
 # ---------- scores ----------
@@ -156,7 +173,10 @@ def base_scores(cands: list[dict]) -> None:
             pct = mid / (n - 1) if n > 1 else 0.5
             c["base"] = lo + span * pct
     for c in cands:
-        c.setdefault("base", c["prior"] if c["prior"] is not None else 6.0)
+        if "base" not in c:
+            prior = c["prior"] if c["prior"] is not None else 6.0
+            # The list is for reading: a channel's video starts below an equally trusted blog's post.
+            c["base"] = prior - config.VIDEO_PRIOR_PENALTY if c["kind"] == "video" else prior
 
 
 def score(c: dict, now: float | None = None) -> float:
@@ -186,28 +206,84 @@ def signals(c: dict) -> list[str]:
 
 # ---------- selection ----------
 
+_TITLE_STOP = _EN | {"its", "our", "has", "have", "was", "will", "can", "about", "after", "into", "over", "more",
+                     "than", "their", "they", "but", "all", "now", "out", "who", "when"}
+
+
+def _title_words(title: str) -> list[str]:
+    return re.findall(r"[^\W_]+", title.lower())
+
+
+def same_story(a: dict, b: dict) -> bool:
+    """One story under two links: the same title, or, from two different places, the same first
+    word (a name like "CellGemma" or "Pantone") and three more words, half of the shorter title.
+    Two posts from one place that start alike are a series ("Mapped: ...", "Part II"), not a copy."""
+    ta, tb = _title_words(a["title"]), _title_words(b["title"])
+    wa = [w for w in ta if len(w) >= 3 and w not in _TITLE_STOP]
+    wb = [w for w in tb if len(w) >= 3 and w not in _TITLE_STOP]
+    if ta == tb:
+        return len(wa) >= 3  # "Links" or "Open thread" from two blogs are not one story
+    if not wa or not wb or wa[0] != wb[0] or len(wa[0]) < 5 or variety_key(a) == variety_key(b):
+        return False
+    shared = set(wa) & set(wb)
+    return len(shared) >= 4 and len(shared) >= 0.5 * min(len(set(wa)), len(set(wb)))
+
+
+def variety_key(c: dict) -> str:
+    """What the same-source penalty counts. Voting sites carry links from everywhere, so for them it
+    is the linked site: three Hacker News stories from three blogs are not one source."""
+    return sources.host_of(c["url"]) if sources.community(c["source"]) in config.VOTE_SCALE else c["source"]
+
+
 def select(cands: list[dict], per_topic: int = config.PICKS_PER_TOPIC,
            max_total: int = config.MAX_PICKS, min_score: float = config.MIN_PICK_SCORE) -> list[dict]:
     """Best first, but each extra pick from the same source within a field costs a little, no topic
-    gets more than `per_topic` picks as its main topic, and nothing under `min_score` gets in.
+    gets more than `per_topic` picks as its main topic, a story already picked in a field under
+    another link is skipped, and nothing under `min_score` gets in.
+
+    Links people vouched for (votes or an editor's pick) come first in their topic when they score
+    at least VOUCHED_MIN_SCORE and are not general news: they take the topic's places first, and
+    the rest of the topic ranks below them. Other vouched links compete with the rest on score.
     Returns [{"cand", "topics", "score"}], best first."""
     pool = [(c, t) for c in cands if (t := topics_for(c))]
     picks, per_topic_n, per_source = [], defaultdict(int), defaultdict(int)
+    kept = defaultdict(list)  # field -> candidates picked there
+    keys = {id(c): variety_key(c) for c, _ in pool}
 
     def source_key(item):
-        return item[0]["source"], config.FIELD_OF[item[1][0]]
+        return keys[id(item[0])], config.FIELD_OF[item[1][0]]
 
     def effective(item):
         return item[0]["score"] - config.SOURCE_PENALTY * per_source[source_key(item)]
 
-    while pool and len(picks) < max_total:
-        best = max(range(len(pool)), key=lambda k: effective(pool[k]))
-        c, topics = pool.pop(best)
-        if effective((c, topics)) < min_score:
-            break  # the best left is not good enough, so nothing after it is either
-        if per_topic_n[topics[0]] >= per_topic:
-            continue
-        picks.append({"cand": c, "topics": topics, "score": round(effective((c, topics)), 2)})
-        per_topic_n[topics[0]] += 1
-        per_source[source_key((c, topics))] += 1
-    return picks
+    def fill(left, floor):
+        while left and len(picks) < max_total:
+            best = max(range(len(left)), key=lambda k: effective(left[k]))
+            if effective(left[best]) < floor:
+                return  # the best left is not good enough, so nothing after it is either
+            c, topics = left.pop(best)
+            field = config.FIELD_OF[topics[0]]
+            if per_topic_n[topics[0]] >= per_topic or any(same_story(c, other) for other in kept[field]):
+                continue
+            picks.append({"cand": c, "topics": topics, "score": round(effective((c, topics)), 2)})
+            per_topic_n[topics[0]] += 1
+            per_source[source_key((c, topics))] += 1
+            kept[field].append(c)
+
+    def leads(c):
+        return people_vouched(c) and not is_general_news(c["url"])
+
+    vouched, rest = [item for item in pool if leads(item[0])], [item for item in pool if not leads(item[0])]
+    fill(vouched, max(min_score, config.VOUCHED_MIN_SCORE))
+    first = len(picks)
+    fill(vouched + rest, min_score)
+
+    # In a topic, a pick from the second round scores just under the lowest from the first.
+    ceiling = {}
+    for n, p in enumerate(picks):  # first round, then second, each best first
+        topic = p["topics"][0]
+        if n < first:
+            ceiling[topic] = p["score"]
+        elif topic in ceiling and p["score"] >= ceiling[topic]:
+            p["score"] = ceiling[topic] = max(0.0, round(ceiling[topic] - 0.01, 2))
+    return sorted(picks, key=lambda p: -p["score"])

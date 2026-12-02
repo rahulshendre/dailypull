@@ -5,7 +5,9 @@ from pipeline import config, rank, sources
 
 def cand(title="Some title here", source="Blog", points=0, comments=0, text="", hints=(), prior=None,
          editors=(), url=None, published=None):
-    return sources.candidate(source, title, url or f"https://example.com/{abs(hash(title + source))}",
+    # Each source links its own site, so the same-source penalty sees it as one source.
+    site = source.lower().replace(" ", "-")
+    return sources.candidate(source, title, url or f"https://{site}.example.com/{abs(hash(title + source))}",
                              text=text, points=points, comments=comments, hints=hints, prior=prior,
                              editors=editors, published=published or time.time())
 
@@ -49,10 +51,49 @@ def test_hints_from_other_fields_only_widen_where_keywords_point():
     assert rank.topics_for(cand("Notes from the lab", hints=science)) == ["physics", "biology"]
 
 
+def test_model_releases_and_visualizations_from_hacker_news_reach_data():
+    # The day's best-voted stories for data people, which used to reach no field (2 December).
+    def topics(title):
+        return rank.topics_for(cand(title, source="Hacker News", points=300))
+
+    assert topics("Amazon Ergo: A fast, cost-effective open-weights model") == ["ml"]
+    assert topics("Clairic and Clairic-flash are now open-weight") == ["ml"]
+    assert topics("Caveling-2-Mini (post-trained/fine-tuned Inkling-2-Mini)") == ["ml"]
+    assert topics("Micromorts - visualizing your chances of dying doing everyday activities") == ["dataviz"]
+    assert topics("Lifting weights twice a week") == []
+
+
+def test_generalist_sources_are_placed_by_keywords_only():
+    hints = {spec[0]: spec[2] for spec in config.FEEDS}
+
+    def topics(title, source):
+        return rank.topics_for(cand(title, source=source, hints=hints[source]))
+
+    # Off-topic posts that their source's topics used to lock into a field (2 December).
+    assert topics("The internet killed original fiction", "Works in Progress") == ["craft"]
+    assert topics("Christopher Nolan on Michael Caine", "Daring Fireball") == []
+    assert not {config.FIELD_OF[t] for t in topics("My Essay on Michael Levin in LIFE", "Not Boring")} & {"product"}
+    # On-topic posts still land where they belong.
+    assert topics("How to make a lovable city", "Works in Progress") == ["cities"]
+    assert topics("Antitrust and the App Store business model", "Daring Fireball")[0] == "strategy"
+
+
 def test_classics_about_code_stay_in_fields_about_code():
     topics = rank.classic_topics("Professor Frisby's Mostly Adequate Guide to Functional Programming")
     assert "highered" not in topics and "career" in topics
-    assert rank.classic_topics("If the moon were only 1 pixel") == ["planetary"]
+    assert rank.classic_topics("If the moon were only 1 pixel: A tediously accurate solar system model") == \
+        ["planetary"]
+
+
+def test_a_weak_word_needs_a_second_keyword_to_place_a_classic():
+    for title in ["Sega Saturn Architecture - A practical analysis", "Animated Factorization",
+                  "How one ED mobilized his department during a mass casualty incident",
+                  "Stop Making Students Use Eclipse", "Smashing the Stack for Fun and Profit"]:
+        assert rank.classic_topics(title) == [], title
+    assert rank.classic_topics("A Roadmap to Interstellar Flight") == ["astronomy"]  # not product
+    assert rank.classic_topics("Saturn's moon Titan has methane lakes") == ["planetary"]
+    assert rank.classic_topics("Teachers, not students, decide what the classroom reads")[0] == "teaching"
+    assert rank.classic_topics("Batteries included with Emacs") == ["career"]
 
 
 def test_classic_topics_include_craft_essays():
@@ -81,6 +122,18 @@ def test_votes_are_compared_within_each_site():
     assert hn[2]["base"] == lob[2]["base"] == 9.0      # top of each site ties
     assert hn[0]["base"] == lob[0]["base"] == 4.0
     assert blog["base"] == 7.0
+
+
+def test_videos_start_below_reads_from_equally_trusted_sources():
+    post = cand("A long essay", prior=6.0)
+    video = cand("A long video", prior=6.0)
+    video["kind"] = "video"
+    voted = cand("A trailer", source="Tildes", points=28)
+    voted["kind"] = "video"
+    rank.base_scores([post, video, voted])
+    assert post["base"] == 6.0
+    assert video["base"] == 6.0 - config.VIDEO_PRIOR_PENALTY
+    assert voted["base"] == config.VOTE_SCALE["Tildes"][0] + config.VOTE_SCALE["Tildes"][1] / 2  # votes decide
 
 
 def test_agreement_between_places_adds_up():
@@ -151,6 +204,83 @@ def test_source_penalty_counts_within_a_field():
     assert sorted(p["score"] for p in picks if p["topics"][0] == "languages") == [7.4, 8.2, 9.0]
 
 
+def test_hacker_news_stories_from_different_sites_are_not_one_source():
+    hn = [cand(f"Rust compiler notes {n}", source="Hacker News", url=f"https://blog{n}.example/rust") for n in range(3)]
+    same_site = cand("Rust borrow checker essay", source="Hacker News", url="https://blog0.example/borrow")
+    for c in hn + [same_site]:
+        c["score"] = 9.0
+    picks = {p["cand"]["url"]: p["score"] for p in rank.select(hn + [same_site])}
+    assert [picks[c["url"]] for c in hn] == [9.0, 9.0, 9.0]
+    assert picks[same_site["url"]] == 9.0 - config.SOURCE_PENALTY
+
+
+def test_one_story_under_two_links_is_picked_once_per_field():
+    def story(title, source, url, score):
+        c = cand(title, source=source, url=url)
+        c["score"] = score
+        return c
+
+    gemma = [story("CellGemma - Model built to help accelerate discovery of new cancer therapies", "Hacker News",
+                   "https://deepmind.google/models/cellgemma/", 8.2),
+             story("CellGemma: Predicting cell responses to help accelerate cancer research", "Hacker News",
+                   "https://blog.google/technology/research/cellgemma/", 6.1)]
+    spirits = [story("Animal Spirits: The Economy is Booming", "A Wealth of Common Sense",
+                     "https://awealthofcommonsense.com/2026/12/animal-spirits", 5.9),
+               story("Animal Spirits: The Economy is Booming", "The Irrelevant Investor",
+                     "https://theirrelevantinvestor.com/2026/12/animal-spirits", 5.9)]
+    for c in spirits:
+        c["hints"] = ["markets"]
+    picks = rank.select(gemma + spirits)
+    assert [p["cand"]["url"] for p in picks] == [gemma[0]["url"], spirits[0]["url"]]
+
+
+def test_same_story_does_not_merge_a_series_or_look_alikes():
+    def same(a, b, source_b="Blog", url_b="https://example.com/b"):
+        return rank.same_story(cand(a, url="https://example.com/a"), cand(b, source=source_b, url=url_b))
+
+    assert same("Pantone names Aqua Splash its Colour of the Year for 2027",
+                "Pantone Makes a Splash With Its 2027 Colour of the Year", "Design Milk", "https://dm.example/p")
+    assert not same("Mapped: The Median Salary in Every U.S. State",  # one source, two posts
+                    "Mapped: The Average Electricity Bill in Every U.S. State")
+    assert not same("The making of Canada's first Inuit university, Part II",
+                    "The making of Canada's first Inuit university, Part I")
+    assert not same("Links", "Links", "Other blog", "https://other.example/links")
+    assert not same("Unreal Engine 5.9's New Multiplayer System Is INSANE!",
+                    "Unreal Engine 5 Tutorial - Online Multiplayer Interactions", "Other", "https://other.example/u")
+
+
+def scored(title, score, **kw):
+    c = cand(title, hints=["security"], **kw)
+    c["score"] = score
+    return c
+
+
+def test_links_people_vouched_for_lead_their_topic_and_take_its_places_first():
+    blogs = [scored(f"Ransomware blog post {n}", 7.0 - n / 10, source=f"Blog {n}") for n in range(6)]
+    voted = scored("Ransomware story with votes", 5.5, source="Hacker News", points=120)
+    picked = scored("Ransomware post an editor picked", 5.2, source="Blog 9", editors=["Risky Bulletin"])
+    picks = rank.select(blogs + [voted, picked], per_topic=4)
+    assert [p["cand"]["title"] for p in picks] == [
+        "Ransomware story with votes", "Ransomware post an editor picked",
+        "Ransomware blog post 0", "Ransomware blog post 1"]  # the rest still fill the topic, in their order
+    assert [p["score"] for p in picks] == [5.5, 5.2, 5.19, 5.18]
+
+
+def test_weak_or_news_vouching_competes_on_score():
+    blog = scored("Ransomware blog post", 6.4, source="Blog")
+    weak = scored("Ransomware notes with two votes", 4.1, source="Lobsters", points=2)
+    news = scored("Ransomware gang arrested", 5.6, source="Tildes", points=27,
+                  url="https://www.bbc.com/news/articles/x")
+    picks = rank.select([blog, weak, news])
+    assert [(p["cand"]["title"], p["score"]) for p in picks] == [
+        ("Ransomware blog post", 6.4), ("Ransomware gang arrested", 5.6), ("Ransomware notes with two votes", 4.1)]
+
+
+def test_a_topic_nobody_vouched_for_keeps_its_scores():
+    blogs = [scored(f"Ransomware blog post {n}", 6.0 - n, source=f"Blog {n}") for n in range(3)]
+    assert [p["score"] for p in rank.select(blogs)] == [6.0, 5.0, 4.0]
+
+
 def test_nothing_under_the_floor_gets_in():
     good, weak = cand("Rust compiler notes"), cand("Rust borrow checker tips")
     good["score"], weak["score"] = 6.0, 1.0
@@ -188,6 +318,50 @@ def test_general_news_starts_lower():
     news = cand("Kubernetes upgrade notes", url="https://news.bbc.co.uk/k8s", prior=6.0)
     assert rank.score(blog) - rank.score(news) == config.GENERAL_NEWS_PENALTY
     assert not rank.is_general_news("https://bbc-engineering.example.com/post")
+
+
+def test_job_ads_fundraisers_and_paid_posts_are_dropped():
+    for title in ["We’re hiring a Finance and Operations Manager", "We are hiring a designer",
+                  "Job Opening: Senior Experience Designer (Remote, Full-time; Europe)",
+                  "Survey Statistics: Blue Rose Research is hiring !", "Acme (YC W24) Is Hiring Founding Engineers",
+                  "Episode 169: Our Winter Fundraiser", "The Launch of Our End-of-Year Fundraiser!",
+                  "[$] Hardening system-call dispatch", "STAT+: At Epic, Judy Faulkner is firmly in control",
+                  "Five questions to ask about the Anthropic IPO [Members]",
+                  "LAST CALL FOR ENROLLMENT: AI Engineering Fundamentals",
+                  "What Separates Long-Standing Betting Platforms From Short-Lived Scams?"]:
+        assert not rank.keep(cand(title)), title
+    # The same words inside a real read stay.
+    for title in ["He Helped Build Grok. Now He’s Betting Against the Labs.", "How to Interview and Hire ML Engineers",
+                  "Latest Fundraising Efforts Show OpenAI & Anthropic on Divergent Paths",
+                  "State of the tech job market: late 2026", "Why nobody is hiring junior engineers now",
+                  "How STAT got inside Epic Systems", "Making sense of the $ sign in shell scripts"]:
+        assert rank.keep(cand(title)), title
+
+
+def test_feed_categories_drop_paid_posts_ads_and_job_ads():
+    def labelled(source, *labels):
+        c = cand("A perfectly normal title", source=source)
+        c["categories"] = list(labels)
+        return c
+
+    assert not rank.keep(labelled("Jane Friedman", "ai", "premium content"))
+    assert not rank.keep(labelled("Grist", "sponsored"))
+    assert not rank.keep(labelled("Remap", "feature", "subscriber only"))
+    assert rank.keep(labelled("Jane Friedman", "fiction craft", "free"))
+    # Some labels only mean "not a read" at one source.
+    assert not rank.keep(labelled("Stratechery", "daily update", "interviews"))
+    assert rank.keep(labelled("Stratechery", "articles"))
+    assert not rank.keep(labelled("Nielsen Norman Group", "announcement"))
+    assert rank.keep(labelled("Nielsen Norman Group", "article"))
+    assert not rank.keep(labelled("Statistical Modeling", "bayesian statistics", "jobs"))
+    assert rank.keep(labelled("Stack Overflow Blog", "jobs"))  # an article about the job market
+
+
+def test_source_specific_categories_name_real_sources():
+    names = {spec[0] for spec in config.FEEDS}
+    assert set(config.SKIP_SOURCE_CATEGORIES) <= names
+    assert all(label == label.lower() for labels in config.SKIP_SOURCE_CATEGORIES.values() for label in labels)
+    assert all(label == label.lower() for label in config.SKIP_CATEGORIES)
 
 
 def test_sponsor_posts_are_dropped():

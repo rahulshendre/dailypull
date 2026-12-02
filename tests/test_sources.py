@@ -35,6 +35,37 @@ def test_parse_feed_keeps_only_fresh_absolute_links():
     assert item["kind"] == "newsletter"
 
 
+def test_parse_feed_keeps_the_feeds_own_categories():
+    rss = """<rss version="2.0"><channel><title>T</title>
+    <item><title>AWS re:Invent, Structural Security</title><link>https://stratechery.com/2026/aws</link>
+      <pubDate>Wed, 25 Nov 2026 10:00:00 GMT</pubDate><category><![CDATA[Daily Update]]></category></item>
+    </channel></rss>"""
+    atom = """<feed xmlns="http://www.w3.org/2005/Atom"><title>T</title>
+    <entry><title>Usability Testing 101</title><link href="https://www.nngroup.com/articles/ut-101/"/>
+      <updated>2026-11-25T10:00:00Z</updated><category term="Article"/><category term="UX  Research"/></entry>
+    </feed>"""
+    assert sources.parse_feed("Stratechery", rss, [], now=NOW)[0]["categories"] == ["daily update"]
+    assert sources.parse_feed("NN/g", atom, [], now=NOW)[0]["categories"] == ["article", "ux research"]
+    assert sources.parse_feed("Blog", RSS, [], now=NOW)[0]["categories"] == []
+
+
+def test_parse_feed_skips_youtube_shorts_and_streams_that_have_not_started():
+    def entry(vid, link, views):
+        return f"""<entry><yt:videoId>{vid}</yt:videoId><title>Video {vid}</title><link rel="alternate" href="{link}"/>
+          <published>2026-11-25T10:00:00+00:00</published>
+          <media:group><media:title>Video {vid}</media:title>
+            <media:community><media:statistics views="{views}"/></media:community></media:group></entry>"""
+
+    body = ('<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" '
+            'xmlns="http://www.w3.org/2005/Atom"><title>Channel</title>'
+            + entry("a1", "https://www.youtube.com/watch?v=a1", "18234")
+            + entry("b2", "https://www.youtube.com/shorts/b2", "40876")
+            + entry("c3", "https://www.youtube.com/watch?v=c3", "0")
+            + "</feed>")
+    items = sources.parse_feed("Channel", body, [], now=NOW, kind="video")
+    assert [i["url"] for i in items] == ["https://www.youtube.com/watch?v=a1"]
+
+
 def test_parse_feed_caps_items_per_feed():
     entries = "".join(
         f"<item><title>Post {n}</title><link>https://example.com/{n}</link>"
