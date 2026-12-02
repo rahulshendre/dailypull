@@ -49,6 +49,21 @@ def test_hints_from_other_fields_only_widen_where_keywords_point():
     assert rank.topics_for(cand("Notes from the lab", hints=science)) == ["physics", "biology"]
 
 
+def test_generalist_sources_are_placed_by_keywords_only():
+    hints = {spec[0]: spec[2] for spec in config.FEEDS}
+
+    def topics(title, source):
+        return rank.topics_for(cand(title, source=source, hints=hints[source]))
+
+    # Off-topic posts that their source's topics used to lock into a field (2 December).
+    assert topics("The internet killed original fiction", "Works in Progress") == ["craft"]
+    assert topics("Christopher Nolan on Michael Caine", "Daring Fireball") == []
+    assert not {config.FIELD_OF[t] for t in topics("My Essay on Michael Levin in LIFE", "Not Boring")} & {"product"}
+    # On-topic posts still land where they belong.
+    assert topics("How to make a lovable city", "Works in Progress") == ["cities"]
+    assert topics("Antitrust and the App Store business model", "Daring Fireball")[0] == "strategy"
+
+
 def test_classics_about_code_stay_in_fields_about_code():
     topics = rank.classic_topics("Professor Frisby's Mostly Adequate Guide to Functional Programming")
     assert "highered" not in topics and "career" in topics
