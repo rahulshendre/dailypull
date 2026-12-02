@@ -225,7 +225,6 @@ def test_shows_best_reads_for_chosen_topics(page, site):
     setup(page)
     assert titles(page) == ["AI read 0", "AI read 1", "AI read 2"]
     assert page.locator("h1#today-date").inner_text().strip() != ""
-    assert page.locator("h1#today-date").get_attribute("data-shadow") == page.inner_text("h1#today-date")
     assert page.locator("#reads .signals").first.inner_text() == "400 points on Hacker News, picked by Import AI"
     assert page.locator("#reads .meta").first.inner_text().startswith("example.com")
     link = page.locator("#reads .read h2 a").first
@@ -234,6 +233,7 @@ def test_shows_best_reads_for_chosen_topics(page, site):
     assert page.locator("#reads .meta a:has-text('Discussion')").count() == 3
     assert "Ranked by people, not AI" in page.inner_text("#foot-sources")
     assert "80 sources" in page.inner_text("#foot-sources")
+    assert page.title() == "3 reads for software engineers: Daily Pull"
     assert page.locator(".classic").count() == 0  # no classic in these topics
     assert page.errors == []
 
@@ -501,3 +501,104 @@ def test_readers_who_chose_a_field_are_not_told_what_it_is(page, site):
     page.click(".field-pick[data-field='engineering']")
     page.wait_for_selector("#view-today:not([hidden])")
     assert page.inner_text("#today-for") == "For software engineers"
+
+
+def test_reads_without_votes_do_not_claim_to_be_ranked_by_people(page, site):
+    page.goto(site.url)
+    setup(page, topics=("DevOps and SRE",))
+    assert page.inner_text("#foot-sources").startswith("Picked from 80 blogs, journals and magazines, without AI.")
+
+
+@pytest.mark.parametrize("zone", ["America/Los_Angeles", "Pacific/Kiritimati"])
+def test_the_date_is_the_readers_own_and_the_late_notice_names_the_lists(browser, site, zone):
+    data = make_data(next_refresh_hours=-5)
+    data["date"] = "2026-12-02"
+    site.write(data)
+    ctx = browser.new_context(timezone_id=zone, locale="en-US")
+    pg = ctx.new_page()
+    pg.goto(site.url)
+    setup(pg)
+    local = pg.evaluate("new Date().toLocaleDateString('en-US', {weekday: 'long', month: 'long', day: 'numeric'})")
+    weekday, month_day = local.split(", ", 1)
+    assert pg.inner_text("#today-date").replace("\u00a0", " ") == f"{weekday}, {month_day}"
+    assert pg.inner_text("#notice").startswith("This is the list from Wednesday, December 2.")
+    ctx.close()
+
+
+def test_something_else_asks_to_tick_and_shows_its_error_in_view(browser, site):
+    ctx = browser.new_context(viewport={"width": 375, "height": 812})
+    pg = ctx.new_page()
+    pg.goto(site.url)
+    pg.click(".field-pick[data-field='all']")
+    assert pg.inner_text("#setup-lede").startswith("Tick the topics you want.")
+    pg.click("#setup-save")  # far down the page, under every field's topics
+    error = pg.locator("#setup-error")
+    assert error.is_visible()
+    box = error.bounding_box()
+    assert 0 <= box["y"] and box["y"] + box["height"] <= 812
+    assert pg.evaluate("document.activeElement.name") == "topic"
+    ctx.close()
+
+
+def test_focus_moves_to_each_views_heading(page, site):
+    page.goto(site.url)
+    page.wait_for_selector("#view-field:not([hidden])")
+    assert page.evaluate("document.activeElement === document.body")  # a page load leaves focus alone
+    page.focus(".field-pick[data-field='engineering']")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.evaluate("document.activeElement.id") == "today-date"
+    page.click("#edit-topics")
+    assert page.evaluate("document.activeElement.textContent") == "What do you want to read about?"
+    page.click("#setup-save")
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.evaluate("document.activeElement.id") == "today-date"
+    outline = page.evaluate("getComputedStyle(document.activeElement).outlineStyle")
+    assert outline == "none"
+    page.click("#more")
+    assert page.evaluate("document.activeElement.textContent") == "AI read 3"  # Show more keeps its own focus
+
+
+def test_screen_readers_skip_the_separators(page, site):
+    page.goto(site.url)
+    setup(page)
+    meta = page.locator("#reads .meta").first
+    assert "|" not in meta.aria_snapshot()
+    assert page.evaluate("getComputedStyle(document.querySelector('#reads .meta > span + span'), '::before').content") \
+        == '"|" / ""'
+
+
+def test_the_tick_keeps_its_name_and_says_what_a_click_does(page, site):
+    page.goto(site.url)
+    setup(page, amount="1")
+    tick = page.locator("#reads .tick").first
+    assert tick.get_attribute("aria-label") == "Read: AI read 0"
+    assert tick.get_attribute("title") == "Mark as read"
+    tick.click()
+    assert tick.get_attribute("aria-label") == "Read: AI read 0"
+    assert tick.get_attribute("aria-pressed") == "true"
+    assert tick.get_attribute("title") == "Mark as unread"
+
+
+def test_the_footer_waits_for_the_list_so_nothing_jumps(browser, site):
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    pg = ctx.new_page()
+    held = []
+    pg.route("**/data/engineering.json", lambda route: held.append(route))
+    pg.goto(site.url + "engineering/")
+    pg.wait_for_function("document.querySelectorAll('#view-loading:not([hidden])').length === 1")
+    pg.wait_for_timeout(100)
+    assert pg.locator("#foot").is_hidden()
+    assert pg.locator("#keys").is_hidden()
+    held[0].continue_()
+    pg.wait_for_selector("#view-today:not([hidden])")
+    assert pg.locator("#foot").is_visible()
+    shift = pg.evaluate("""() => new Promise((done) => {
+      let total = 0;
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) if (!e.hadRecentInput) total += e.value;
+      }).observe({ type: "layout-shift", buffered: true });
+      setTimeout(() => done(total), 200);
+    })""")
+    assert shift < 0.01
+    ctx.close()

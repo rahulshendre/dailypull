@@ -35,17 +35,16 @@
   <main id="main" tabindex="-1">
     <section id="view-loading" class="status" aria-live="polite">
       <p class="status-text">Pulling today's reads</p>
-      <div class="pullbar" aria-hidden="true"><span></span></div>
     </section>
 
     <section id="view-error" class="status" hidden>
-      <h1 class="status-title">Couldn't pull today's list.</h1>
+      <h1 class="status-title" tabindex="-1">Couldn't pull today's list.</h1>
       <p class="status-text" id="error-text">Check your connection, then try again.</p>
       <button class="primary" id="retry" type="button">Try again</button>
     </section>
 
     <section id="view-field" hidden>
-      <h1 class="setup-title">What do you do?</h1>
+      <h1 class="setup-title" tabindex="-1">What do you do?</h1>
       <p class="lede">Pick the closest one. Every day you get a few things worth reading for it: what people upvoted, what newsletter editors picked, and one classic that still holds up.</p>
       <ul class="fields" id="field-list"></ul>
       <p class="fine">No account, no email. Your choice stays in this browser.</p>
@@ -57,8 +56,9 @@
     <section id="view-setup" hidden>
       <form id="setup-form" novalidate>
         <p class="crumb"><span id="setup-field"></span> <button class="text-button" type="button" id="change-field">Change</button></p>
-        <h1 class="setup-title">What do you want to read about?</h1>
-        <p class="lede">Untick what you don't care about. Each day you get only the best reads in the rest.</p>
+        <h1 class="setup-title" tabindex="-1">What do you want to read about?</h1>
+        <p class="lede" id="setup-lede">Untick what you don't care about. Each day you get only the best reads in the rest.</p>
+        <p class="form-error" id="setup-error" role="alert" hidden>Pick at least one topic.</p>
         <fieldset class="topics">
           <legend class="visually-hidden">Topics</legend>
           <div id="topic-grid"></div>
@@ -72,7 +72,6 @@
           <div class="segmented" id="amount"></div>
           <p class="amount-note">With 3 or 5, one of them is a classic.</p>
         </fieldset>
-        <p class="form-error" id="setup-error" role="alert" hidden>Pick at least one topic.</p>
         <div class="setup-actions">
           <button class="primary" type="submit" id="setup-save">Show my reads</button>
           <button class="text-button" type="button" id="setup-cancel" hidden>Cancel</button>
@@ -82,7 +81,7 @@
     </section>
 
     <section id="view-today" hidden>
-      <h1 class="date" id="today-date"></h1>
+      <h1 class="date" id="today-date" tabindex="-1"></h1>
       <p class="for" id="today-for" hidden></p>
       <p class="notice" id="notice" role="status" hidden></p>
       <ol class="reads" id="reads"></ol>
@@ -100,11 +99,11 @@
     </section>
   </main>
 
-  <footer class="foot" id="foot">
+  <footer class="foot" id="foot" hidden>
     <p id="foot-sources">Ranked by people, not AI: votes on Hacker News, Lobsters, Tildes, GitHub and Mastodon, picks from newsletter editors, and hundreds of blogs, journals and magazines.</p>
     <p>No account, no email, no tracking. Your topics and what you've read stay in this browser.</p>
     <p id="foot-feed" hidden></p>
-    <p class="keys">Keys: <kbd>j</kbd> <kbd>k</kbd> move, <kbd>o</kbd> open, <kbd>x</kbd> mark read.</p>
+    <p class="keys" id="keys" hidden>Keys: <kbd>j</kbd> <kbd>k</kbd> move, <kbd>o</kbd> open, <kbd>x</kbd> mark read.</p>
   </footer>
 </div>
 <noscript><p class="noscript">Daily Pull needs JavaScript to pick reads for your topics.</p></noscript>

@@ -167,6 +167,8 @@
       }
     }
   ] /* fields:end */;
+  // The site's name, for page titles and the calendar reminder. pipeline/publish.py has the same one.
+  const SITE_NAME = "Daily Pull";
   const TOPICS = Object.assign({}, ...FIELDS.map((f) => f.topics));
   const FIELD_OF = Object.fromEntries(FIELDS.flatMap((f) => Object.keys(f.topics).map((t) => [t, f.id])));
   const EVERYTHING = "all";  // "Something else": pick from every field
@@ -266,10 +268,25 @@
     store.set(READ_KEY, readMap);
   }
 
+  // After a reader's own action, focus moves to the new view's heading, so keyboard and screen
+  // reader users keep their place. The first view of a visit leaves focus alone.
+  let moveFocus = false;
+  const andFocus = (fn) => (...args) => {
+    moveFocus = true;
+    fn(...args);
+  };
+
   function show(name) {
     for (const v of VIEWS) $(`view-${v}`).hidden = v !== name;
     $("edit-topics").hidden = name !== "today";
+    $("foot").hidden = name === "loading";  // drawn early, the footer jumps when the list arrives
+    $("keys").hidden = name !== "today";
     window.scrollTo(0, 0);
+    const heading = $(`view-${name}`).querySelector("h1");
+    if (moveFocus && heading) {
+      heading.focus();
+      moveFocus = false;
+    }
   }
 
   function el(tag, className, text) {
@@ -375,7 +392,7 @@
 
   function openFields() {
     $("field-cancel").hidden = !prefs;
-    document.title = "What do you do? Daily Pull";
+    document.title = `What do you do? ${SITE_NAME}`;
     show("field");
   }
 
@@ -433,7 +450,8 @@
     }
   }
 
-  // `fresh`: the reader just picked this field, so all of its topics start ticked.
+  // `fresh`: a new choice, so the saved topics don't carry over. A field then starts with all of
+  // its own topics ticked; "Something else" (every field) starts with none.
   function openSetup(fieldId, fresh) {
     draftField = fieldId;
     const field = fieldById(fieldId);
@@ -450,10 +468,12 @@
       $("more-fields").open = FIELDS.some((f) => f !== field && Object.keys(f.topics).some((t) => chosen.has(t)));
       $("more-fields").hidden = false;
       $("setup-field").textContent = field.label;
+      $("setup-lede").textContent = "Untick what you don't care about. Each day you get only the best reads in the rest.";
     } else {
       for (const f of FIELDS) grid.append(topicGroup(f, chosen, true));
       $("more-fields").hidden = true;
       $("setup-field").textContent = "Every field";
+      $("setup-lede").textContent = "Tick the topics you want. Each day you get only the best reads in them.";
     }
 
     const count = prefs ? prefs.count : DEFAULT_AMOUNT;
@@ -461,7 +481,7 @@
     $("setup-error").hidden = true;
     $("setup-cancel").hidden = !prefs;
     $("setup-save").textContent = prefs ? "Save topics" : "Show my reads";
-    document.title = "Pick your topics: Daily Pull";
+    document.title = `Pick your topics: ${SITE_NAME}`;
     show("setup");
   }
 
@@ -469,8 +489,10 @@
     event.preventDefault();
     const topics = [...document.querySelectorAll('input[name="topic"]:checked')].map((i) => i.value);
     if (!topics.length) {
+      // The error sits right above the first box, which gets focus, so both are in view.
       $("setup-error").hidden = false;
       document.querySelector('input[name="topic"]').focus();
+      $("setup-error").scrollIntoView({ block: "nearest" });
       return;
     }
     const count = Number(document.querySelector('input[name="count"]:checked')?.value) || DEFAULT_AMOUNT;
@@ -483,8 +505,8 @@
     extra = 0;
     showAll = false;
     data = null;  // the topics may span other fields' files
+    moveFocus = true;
     route();
-    $("main").focus();
   }
 
   // ---------- today ----------
@@ -505,9 +527,11 @@
     return mine[day % mine.length];
   }
 
+  // A list's date ("2026-12-02") as that calendar day in the reader's time zone, so it never
+  // shows as the day before or after.
   function dateOf(iso) {
-    const d = new Date(`${iso}T12:00:00Z`);
-    return Number.isNaN(d.getTime()) ? null : d;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso));
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12) : null;
   }
 
   function formatDate(iso) {
@@ -515,12 +539,12 @@
     return d ? d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) : "";
   }
 
-  // "Thursday, November 26". The day and month never split across lines.
-  function headingDate(iso) {
-    const d = dateOf(iso);
-    if (!d) return "";
+  // The reader's own date, "Thursday, November 26": the newest list is today's list wherever
+  // they are. The day and month never split across lines.
+  function paintDate() {
+    const d = new Date();
     const dayMonth = d.toLocaleDateString(undefined, { day: "numeric", month: "long" }).replace(/ /g, "\u00a0");
-    return `${d.toLocaleDateString(undefined, { weekday: "long" })}, ${dayMonth}`;
+    $("today-date").textContent = `${d.toLocaleDateString(undefined, { weekday: "long" })}, ${dayMonth}`;
   }
 
   function untilNext() {
@@ -572,7 +596,8 @@
     const tick = el("button", "tick");
     tick.type = "button";
     tick.setAttribute("aria-pressed", String(done));
-    tick.setAttribute("aria-label", `${done ? "Mark as unread" : "Mark as read"}: ${p.title}`);
+    tick.setAttribute("aria-label", `Read: ${p.title}`);  // the state is in aria-pressed
+    tick.title = done ? "Mark as unread" : "Mark as read";
 
     const body = el("div", "body");
     const h2 = el("h2");
@@ -609,13 +634,11 @@
     const classic = classicForToday();
     const visible = all.slice(0, prefs.count - (classic ? 1 : 0) + extra);
 
-    const heading = $("today-date");
-    heading.textContent = headingDate(data.date);
-    heading.dataset.shadow = heading.textContent;
+    paintDate();
 
     const notice = $("notice");
     if (isLate()) {
-      notice.textContent = `Today's list is running late, so these are the picks from ${formatDate(data.date)}. A new list should be here soon.`;
+      notice.textContent = `This is the list from ${formatDate(data.date)}. Today's list is running late and should be here soon.`;
       notice.hidden = false;
     } else if (showAll) {
       notice.textContent = "Showing today's best from every field. Your topics are unchanged.";
@@ -637,8 +660,11 @@
     more.hidden = remaining <= 0;
     more.textContent = `Show ${Math.min(prefs.count, remaining)} more`;
 
+    // The build lands a few minutes either side of the hour: "around 6:00 AM", not "05:47 AM".
     const refresh = Date.parse(data.next_refresh_at);
-    const time = Number.isNaN(refresh) ? "" : new Date(refresh).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const hour = new Date(refresh + 30 * 60000);
+    hour.setMinutes(0, 0, 0);
+    const time = Number.isNaN(refresh) ? "" : hour.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     const field = fieldById(prefs.field);
     $("today-for").hidden = !field || showAll;
     $("today-for").textContent = !field ? ""
@@ -651,10 +677,20 @@
       feed.append(newTabLink("RSS feed", new URL(`${field.id}/feed.xml`, ROOT).href));
       feed.append(document.createTextNode("."));
     }
-    $("foot-sources").textContent = `Ranked by people, not AI: votes on Hacker News, Lobsters, Tildes, GitHub and Mastodon, picks from newsletter editors, and ${data.source_count || "hundreds of"} sources in all.${time ? ` A new list arrives every day around ${time}.` : ""}`;
+    // "Ranked by people" only when it is true of the reads on screen.
+    const sources = data.source_count || "hundreds of";
+    const voted = visible.some((p) => p.signals.length);
+    $("foot-sources").textContent = (voted
+      ? `Ranked by people, not AI: votes on Hacker News, Lobsters, Tildes, GitHub and Mastodon, picks from newsletter editors, and ${sources} sources in all.`
+      : `Picked from ${sources} blogs, journals and magazines, without AI.`)
+      + (time ? ` A new list arrives every day around ${time}.` : "");
 
+    // Tabs and bookmarks keep the field: "3 reads for designers: Daily Pull".
     const shown = list.children.length;
-    document.title = `${shown} ${shown === 1 ? "read" : "reads"} today: Daily Pull`;
+    const reads = `${shown} ${shown === 1 ? "read" : "reads"}`;
+    document.title = !shown && field ? `${SITE_NAME} for ${field.audience}`
+      : field && !showAll ? `${reads} for ${field.audience}: ${SITE_NAME}`
+      : `${reads} today: ${SITE_NAME}`;
     show("today");
     updateDone();
   }
@@ -674,7 +710,7 @@
     li.classList.toggle("is-read", next);
     const tick = li.querySelector(".tick");
     tick.setAttribute("aria-pressed", String(next));
-    tick.setAttribute("aria-label", `${next ? "Mark as unread" : "Mark as read"}: ${li.querySelector("h2 a").textContent}`);
+    tick.title = next ? "Mark as unread" : "Mark as read";
     updateDone();
   }
 
@@ -731,25 +767,26 @@
     $("theme-toggle").addEventListener("click", () => setTheme(currentTheme() === "dark" ? "light" : "dark"));
     darkQuery.addEventListener("change", paintThemeToggle);
     $("setup-form").addEventListener("change", () => { $("setup-error").hidden = true; });
-    $("setup-cancel").addEventListener("click", () => route());
-    $("field-cancel").addEventListener("click", () => route());
-    $("change-field").addEventListener("click", openFields);
+    $("setup-cancel").addEventListener("click", andFocus(route));
+    $("field-cancel").addEventListener("click", andFocus(route));
+    $("change-field").addEventListener("click", andFocus(openFields));
     $("field-list").addEventListener("click", (event) => {
       const button = event.target.closest(".field-pick");
       if (!button) return;
+      moveFocus = true;
       const id = button.dataset.field;
       // "Something else" has no default topics, so it asks for them.
       if (id === EVERYTHING) openSetup(EVERYTHING, !prefs || prefs.field !== EVERYTHING);
       else pickField(id);
     });
-    $("edit-topics").addEventListener("click", () => openSetup(prefs.field, false));
-    $("empty-edit").addEventListener("click", () => openSetup(prefs.field, false));
-    $("empty-all").addEventListener("click", () => {
+    $("edit-topics").addEventListener("click", andFocus(() => openSetup(prefs.field, false)));
+    $("empty-edit").addEventListener("click", andFocus(() => openSetup(prefs.field, false)));
+    $("empty-all").addEventListener("click", andFocus(() => {
       showAll = true;
       if (data && data.full) renderToday();
       else load();
-    });
-    $("retry").addEventListener("click", load);
+    }));
+    $("retry").addEventListener("click", andFocus(load));
     $("more").addEventListener("click", () => {
       const before = document.querySelectorAll("#reads .read").length;
       extra += prefs.count;
@@ -792,6 +829,7 @@
     // A tab left open overnight picks up the new list when you come back to it.
     document.addEventListener("visibilitychange", async () => {
       if (document.visibilityState !== "visible" || !data || !prefs) return;
+      paintDate();  // past midnight, the heading moves on
       if (Date.now() < Date.parse(data.next_refresh_at)) {
         updateDone();
         return;
@@ -803,6 +841,8 @@
           extra = 0;
           showAll = false;
           if (!$("view-today").hidden) renderToday();
+        } else if (isLate() && $("notice").hidden && !$("view-today").hidden) {
+          renderToday();  // still no new list: say it is late
         }
       } catch {
         /* keep showing what we have */
