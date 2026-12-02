@@ -15,11 +15,12 @@ WORDS = ["Kubernetes upgrade", "Postgres vacuum", "LLM agents", "Linux kernel", 
 SOURCES = ["Hacker News", "Lobsters"]
 
 
-def fake_items(n=120):
+def fake_items(n=200):
     out = []
     for i in range(n):
+        # Voting sites link many sites: one site per story, as on a real front page.
         out.append(sources.candidate(SOURCES[i % 2], f"{WORDS[i % len(WORDS)]} story {i}",
-                                     f"https://example.com/story/{i}", points=10 + i,
+                                     f"https://site{i}.example.com/story/{i}", points=10 + i,
                                      published=time.time() - 3600))
     return out
 
@@ -69,8 +70,8 @@ def test_build_writes_valid_page_data(tmp_path, fake_sources):
     assert all(p["minutes"] is None for p in doc["picks"][1:])
     assert all(c["minutes"] is None for c in doc["classics"])
     for p in doc["picks"]:
-        assert p["url"].startswith("https://example.com/story/")
-        assert p["domain"] == "example.com"
+        assert re.fullmatch(r"https://site(\d+)\.example\.com/story/\1", p["url"])
+        assert p["domain"] == p["url"].split("/")[2]
         assert set(p["topics"]) <= set(config.TOPICS)
         assert p["signals"] and p["signals"][0].endswith(("on Hacker News", "on Lobsters"))
     assert dt.datetime.fromisoformat(doc["next_refresh_at"].replace("Z", "+00:00")) > \
@@ -154,7 +155,7 @@ def test_each_field_gets_its_own_data_page_and_feed(tmp_path, fake_sources):
     assert channel.findtext("link") == config.SITE_URL + "engineering/"
     items = channel.findall("item")
     assert 1 <= len(items) <= publish.FEED_ITEMS + 1
-    assert items[0].findtext("link").startswith("https://example.com/story/")
+    assert re.fullmatch(r"https://site\d+\.example\.com/story/\d+", items[0].findtext("link"))
     assert items[0].findtext("guid") == items[0].findtext("link")
     assert ET.parse(site / "feed.xml").getroot().find("channel").findtext("title") == "Daily Pull"
 

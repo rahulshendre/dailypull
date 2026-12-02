@@ -16,7 +16,7 @@ import time
 from collections import defaultdict
 from urllib.parse import urlparse
 
-from . import config
+from . import config, sources
 
 
 def _words(words) -> re.Pattern:
@@ -206,16 +206,48 @@ def signals(c: dict) -> list[str]:
 
 # ---------- selection ----------
 
+_TITLE_STOP = _EN | {"its", "our", "has", "have", "was", "will", "can", "about", "after", "into", "over", "more",
+                     "than", "their", "they", "but", "all", "now", "out", "who", "when"}
+
+
+def _title_words(title: str) -> list[str]:
+    return re.findall(r"[^\W_]+", title.lower())
+
+
+def same_story(a: dict, b: dict) -> bool:
+    """One story under two links: the same title, or, from two different places, the same first
+    word (a name like "CellGemma" or "Pantone") and three more words, half of the shorter title.
+    Two posts from one place that start alike are a series ("Mapped: ...", "Part II"), not a copy."""
+    ta, tb = _title_words(a["title"]), _title_words(b["title"])
+    wa = [w for w in ta if len(w) >= 3 and w not in _TITLE_STOP]
+    wb = [w for w in tb if len(w) >= 3 and w not in _TITLE_STOP]
+    if ta == tb:
+        return len(wa) >= 3  # "Links" or "Open thread" from two blogs are not one story
+    if not wa or not wb or wa[0] != wb[0] or len(wa[0]) < 5 or variety_key(a) == variety_key(b):
+        return False
+    shared = set(wa) & set(wb)
+    return len(shared) >= 4 and len(shared) >= 0.5 * min(len(set(wa)), len(set(wb)))
+
+
+def variety_key(c: dict) -> str:
+    """What the same-source penalty counts. Voting sites carry links from everywhere, so for them it
+    is the linked site: three Hacker News stories from three blogs are not one source."""
+    return sources.host_of(c["url"]) if sources.community(c["source"]) in config.VOTE_SCALE else c["source"]
+
+
 def select(cands: list[dict], per_topic: int = config.PICKS_PER_TOPIC,
            max_total: int = config.MAX_PICKS, min_score: float = config.MIN_PICK_SCORE) -> list[dict]:
     """Best first, but each extra pick from the same source within a field costs a little, no topic
-    gets more than `per_topic` picks as its main topic, and nothing under `min_score` gets in.
+    gets more than `per_topic` picks as its main topic, a story already picked in a field under
+    another link is skipped, and nothing under `min_score` gets in.
     Returns [{"cand", "topics", "score"}], best first."""
     pool = [(c, t) for c in cands if (t := topics_for(c))]
     picks, per_topic_n, per_source = [], defaultdict(int), defaultdict(int)
+    kept = defaultdict(list)  # field -> candidates picked there
+    keys = {id(c): variety_key(c) for c, _ in pool}
 
     def source_key(item):
-        return item[0]["source"], config.FIELD_OF[item[1][0]]
+        return keys[id(item[0])], config.FIELD_OF[item[1][0]]
 
     def effective(item):
         return item[0]["score"] - config.SOURCE_PENALTY * per_source[source_key(item)]
@@ -225,9 +257,11 @@ def select(cands: list[dict], per_topic: int = config.PICKS_PER_TOPIC,
         c, topics = pool.pop(best)
         if effective((c, topics)) < min_score:
             break  # the best left is not good enough, so nothing after it is either
-        if per_topic_n[topics[0]] >= per_topic:
+        field = config.FIELD_OF[topics[0]]
+        if per_topic_n[topics[0]] >= per_topic or any(same_story(c, other) for other in kept[field]):
             continue
         picks.append({"cand": c, "topics": topics, "score": round(effective((c, topics)), 2)})
         per_topic_n[topics[0]] += 1
         per_source[source_key((c, topics))] += 1
+        kept[field].append(c)
     return picks

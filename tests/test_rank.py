@@ -5,7 +5,9 @@ from pipeline import config, rank, sources
 
 def cand(title="Some title here", source="Blog", points=0, comments=0, text="", hints=(), prior=None,
          editors=(), url=None, published=None):
-    return sources.candidate(source, title, url or f"https://example.com/{abs(hash(title + source))}",
+    # Each source links its own site, so the same-source penalty sees it as one source.
+    site = source.lower().replace(" ", "-")
+    return sources.candidate(source, title, url or f"https://{site}.example.com/{abs(hash(title + source))}",
                              text=text, points=points, comments=comments, hints=hints, prior=prior,
                              editors=editors, published=published or time.time())
 
@@ -188,6 +190,51 @@ def test_source_penalty_counts_within_a_field():
     picks = rank.select(rust + [space])
     assert next(p for p in picks if p["topics"][0] == "spaceflight")["score"] == 9.0
     assert sorted(p["score"] for p in picks if p["topics"][0] == "languages") == [7.4, 8.2, 9.0]
+
+
+def test_hacker_news_stories_from_different_sites_are_not_one_source():
+    hn = [cand(f"Rust compiler notes {n}", source="Hacker News", url=f"https://blog{n}.example/rust") for n in range(3)]
+    same_site = cand("Rust borrow checker essay", source="Hacker News", url="https://blog0.example/borrow")
+    for c in hn + [same_site]:
+        c["score"] = 9.0
+    picks = {p["cand"]["url"]: p["score"] for p in rank.select(hn + [same_site])}
+    assert [picks[c["url"]] for c in hn] == [9.0, 9.0, 9.0]
+    assert picks[same_site["url"]] == 9.0 - config.SOURCE_PENALTY
+
+
+def test_one_story_under_two_links_is_picked_once_per_field():
+    def story(title, source, url, score):
+        c = cand(title, source=source, url=url)
+        c["score"] = score
+        return c
+
+    gemma = [story("CellGemma – Model built to help accelerate discovery of new cancer therapies", "Hacker News",
+                   "https://deepmind.google/models/cellgemma/", 8.2),
+             story("CellGemma: Predicting cell responses to help accelerate cancer research", "Hacker News",
+                   "https://blog.google/technology/research/cellgemma/", 6.1)]
+    spirits = [story("Animal Spirits: The Economy is Booming", "A Wealth of Common Sense",
+                     "https://awealthofcommonsense.com/2026/12/animal-spirits", 5.9),
+               story("Animal Spirits: The Economy is Booming", "The Irrelevant Investor",
+                     "https://theirrelevantinvestor.com/2026/12/animal-spirits", 5.9)]
+    for c in spirits:
+        c["hints"] = ["markets"]
+    picks = rank.select(gemma + spirits)
+    assert [p["cand"]["url"] for p in picks] == [gemma[0]["url"], spirits[0]["url"]]
+
+
+def test_same_story_does_not_merge_a_series_or_look_alikes():
+    def same(a, b, source_b="Blog", url_b="https://example.com/b"):
+        return rank.same_story(cand(a, url="https://example.com/a"), cand(b, source=source_b, url=url_b))
+
+    assert same("Pantone names Aqua Splash its Colour of the Year for 2027",
+                "Pantone Makes a Splash With Its 2027 Colour of the Year", "Design Milk", "https://dm.example/p")
+    assert not same("Mapped: The Median Salary in Every U.S. State",  # one source, two posts
+                    "Mapped: The Average Electricity Bill in Every U.S. State")
+    assert not same("The making of Canada's first Inuit university, Part II",
+                    "The making of Canada's first Inuit university, Part I")
+    assert not same("Links", "Links", "Other blog", "https://other.example/links")
+    assert not same("Unreal Engine 5.9's New Multiplayer System Is INSANE!",
+                    "Unreal Engine 5 Tutorial - Online Multiplayer Interactions", "Other", "https://other.example/u")
 
 
 def test_nothing_under_the_floor_gets_in():
