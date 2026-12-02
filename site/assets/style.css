@@ -67,6 +67,8 @@ body { margin: 0; color: var(--fg); background: var(--bg); font: 17px/1.5 Georgi
 a { color: var(--link); }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+/* Headings and <main> take focus only so screen readers keep their place: no ring around them. */
+h1[tabindex="-1"]:focus, main:focus { outline: none; }
 [hidden] { display: none !important; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 
@@ -102,7 +104,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 /* ---------- loading and error ---------- */
 .status-title { font-size: 22px; margin: 0 0 8px; }
 .status-text { color: var(--muted); }
-.pullbar { display: none; }
+#view-loading .status-text { margin-top: 0; }  /* where the heading will be, so nothing moves */
 
 /* ---------- setup ---------- */
 .setup-title { font-size: 26px; margin: 0 0 8px; }
@@ -119,7 +121,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .fields { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0 24px; }
 .field-pick {
   display: block; width: 100%; padding: 8px 0; border: 0; background: none; cursor: pointer;
-  text-align: left; font: inherit; color: var(--fg);
+  text-align: left; font: inherit; color: var(--fg); text-decoration: none;
 }
 .field-name { display: block; color: var(--link); text-decoration: underline; font-size: 18px; }
 .field-note { display: block; color: var(--muted); font-size: 14px; }
@@ -149,7 +151,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .segmented label:has(input:checked)::before { border: 5px solid var(--check); }
 .segmented label:has(input:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
 .amount-note, .fine { color: var(--muted); font-size: 15px; margin: 4px 0 0; }
-.form-error { color: var(--error); font-weight: bold; }
+.form-error { color: var(--error); font-weight: bold; margin: 0 0 12px; }
 .setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 24px; }
 
 /* ---------- today ---------- */
@@ -170,7 +172,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .signals::before { content: "▲ " / ""; font-size: 11px; color: var(--muted); }
 .excerpt { margin: 2px 0 0; font-size: 15px; color: var(--muted); }
 .meta { display: flex; flex-wrap: wrap; margin: 2px 0 0; font: 14px/1.6 Verdana, Geneva, sans-serif; color: var(--muted); }
-.meta > * + *::before { content: "|"; display: inline-block; margin: 0 8px; color: var(--line); text-decoration: none; }
+.meta > * + *::before { content: "|"; content: "|" / ""; display: inline-block; margin: 0 8px; color: var(--line); text-decoration: none; }
 .meta a { color: var(--muted); }
 
 /* The classic sits in a box with its title on the border, like a <fieldset>. */
@@ -185,6 +187,14 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 /* ---------- footer ---------- */
 .foot { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 .foot p { margin: 0 0 6px; }
+.remind { margin: 0 0 6px; }
+.remind summary { cursor: pointer; color: var(--link); text-decoration: underline; width: max-content; }
+.remind[open] summary { margin-bottom: 4px; }
+.remind-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 8px; }
+.remind input {
+  min-height: 40px; padding: 0 8px; font: inherit; font-size: 15px; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--btn-border); border-radius: 3px;
+}
 kbd { font: 12px Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
 .noscript { max-width: 660px; margin: 48px auto; padding: 0 20px; }
 
@@ -195,4 +205,6 @@ kbd { font: 12px Menlo, Consolas, monospace; border: 1px solid var(--line); bord
   .meta > * + *::before { display: none; }
   .date, .setup-title { font-size: 22px; }
   .keys { display: none; }
+  /* A long summary stops after three lines, so a day's three reads fit on one phone screen. */
+  .excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 }

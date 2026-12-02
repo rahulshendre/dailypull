@@ -8,7 +8,7 @@
 
 **[rahulshendre.github.io/dailypull](https://rahulshendre.github.io/dailypull/)**
 
-Say what you do (engineer, designer, doctor, scientist, founder, writer, teacher and more), untick the topics you don't care about and pick how many reads you want (1, 3 or 5). Every morning the page shows the best of what people upvoted, what newsletter editors picked and one classic that still holds up. No account, no email, no tracking, no feed to scroll. When you are done, you are done.
+Say what you do (engineer, designer, doctor, scientist, founder, writer, teacher and more) and today's reads for it show up at once. Later, untick the topics you don't care about and pick how many reads you want (1, 3 or 5). Every morning the page shows the best of what people upvoted, what newsletter editors picked and one classic that still holds up. No account, no email, no tracking, no feed to scroll. When you are done, you are done.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
@@ -34,13 +34,16 @@ Say what you do (engineer, designer, doctor, scientist, founder, writer, teacher
 
 ## Features
 
-- **13 fields, 59 topics.** The first screen asks what you do. Your field's topics start ticked, and you can add topics from any other field.
+- **13 fields, 59 topics.** The first screen asks what you do, and one tap shows your field's reads with all of its topics. Under **Topics** you can untick some or add topics from any other field.
 - **1, 3 or 5 reads a day.** With 3 or 5, one of them is a classic.
 - **Every read says why it is there**, in plain facts: "1,285 points on Hacker News, 38 votes on Lobsters, picked by SRE Weekly".
 - **Nothing repeats.** A link shown in the last 14 days is not shown again, and each classic appears only once.
 - **Real reading times.** Every article is fetched once and its words counted. If a page can't be measured (a paywall, a login wall, a page drawn by JavaScript), no time is shown rather than a guess.
 - **Read state.** Tick a read off and its link turns purple. Keyboard: `j` and `k` to move, `o` to open, `x` to mark read.
 - **A page per field.** Every field has its own address, like [/design/](https://rahulshendre.github.io/dailypull/design/) or [/medicine/](https://rahulshendre.github.io/dailypull/medicine/). It opens straight to that field's reads and has its own title in link previews, so it can be sent to a friend. After the first visit, the address bar shows your field's page.
+- **Remind me every day.** Pick a time and get a calendar file with one event that repeats daily and links to your field's page. The browser makes the file, so nothing is sent anywhere.
+- **Installs to the home screen** as a quiet app, with no notifications.
+- **Link previews.** Every page has its own share card, made by `scripts/make_cards.py`.
 - **RSS for every field.** Follow a field in any feed reader at `/<field>/feed.xml` (for example [/space/feed.xml](https://rahulshendre.github.io/dailypull/space/feed.xml)), or every field at `/feed.xml`. Still no email.
 - **Light and dark themes.** Dark follows the system until the reader picks one.
 - **Small and fast.** Plain HTML, CSS and JavaScript: no framework, no build step, no third-party requests. A reader downloads only their field's list, about 20 KB.
@@ -141,6 +144,12 @@ The ranking is tuned in `pipeline/config.py`:
 - `VOTE_SCALE`, `AGREEMENT_BONUS`, the penalties, `GENERAL_NEWS` and the noise word lists: the whole ranking, in one place.
 - `REFRESH_UTC`: when the page tells readers the next list arrives. It must match the first try of the cron in `.github/workflows/daily.yml`, and a test checks that.
 
+The site's name is `SITE_NAME` in `pipeline/publish.py`, and the same constant in `site/assets/app.js` (a test keeps them equal). The build writes it into the home page, the field pages, the 404 page, the feeds and the app manifest. To rename the site:
+
+1. Change both constants.
+2. Run `python scripts/make_cards.py` on a Mac to redraw the share cards.
+3. Run the build, then commit the cards, `site/index.html` and `site/404.html`.
+
 ## Deployment
 
 The daily workflow publishes `site/` to GitHub Pages with the official Pages actions. No host tokens or secrets are involved.
@@ -148,7 +157,7 @@ The daily workflow publishes `site/` to GitHub Pages with the official Pages act
 1. Settings > Pages > Source: **GitHub Actions** (free plans need a public repository).
 2. Actions > Daily build > **Run workflow** for the first list. After that the build is tried every three hours from 00:17 UTC. GitHub delays scheduled runs under load and sometimes drops them, so each try first checks whether today's list is already live and stops if it is. **Run workflow** always builds.
 
-With a custom domain, the 404 page's links and the RSS feeds' addresses are adjusted automatically at deploy time. To add one, put the domain in Settings > Pages > Custom domain and point its DNS at GitHub Pages.
+With a custom domain, the 404 page's links, the RSS feeds, the canonical and link preview addresses, the sitemap and `robots.txt` are adjusted automatically at deploy time. The share cards print the address, so redraw them with `DAILYPULL_SITE_URL=<new address> python scripts/make_cards.py`, where `<new address>` is the site's new root URL, for example `https://example.org/`. To add one, put the domain in Settings > Pages > Custom domain and point its DNS at GitHub Pages.
 
 GitHub Pages can't send custom response headers, so the page sets its Content-Security-Policy in a meta tag. To host elsewhere, publish the same `site/` folder: `site/vercel.json` (Vercel) and `site/_headers` (Netlify, Cloudflare Pages) add the full set of security headers.
 
@@ -168,7 +177,7 @@ python -m pytest                     # unit and browser tests
 PW_CHANNEL=chrome python -m pytest   # use installed Chrome instead of a downloaded Chromium
 ```
 
-The unit tests cover parsing every source, editor-link extraction (sponsors, trackers, navigation), scoring, agreement, noise rules, general news, topic tagging inside fields, selection, classics, reading time and the build. The browser tests (Playwright) cover the first-visit field and topic steps, topics from other fields, preferences saved before fields existed, topic filtering, the classic slot, read state across reloads, show more, changing topics, the empty, error and late states, keyboard shortcuts, blocked storage, unsafe links, themes and the mobile layout. CI runs both on every push and pull request.
+The unit tests cover parsing every source, editor-link extraction (sponsors, trackers, navigation), scoring, agreement, noise rules, general news, topic tagging inside fields, selection, classics, reading time and the build. The browser tests (Playwright) cover the one-tap first visit, the line that explains a shared field page, the reader's local date, focus moving to each view's heading, the calendar file's format, the app manifest, topics from other fields, preferences saved before fields existed, topic filtering, the classic slot, read state across reloads, show more, changing topics, the empty, error and late states, keyboard shortcuts, blocked storage, unsafe links, themes and the mobile layout. CI runs both on every push and pull request.
 
 ## Project layout
 
@@ -181,14 +190,18 @@ pipeline/
   classics.py    Hacker News year-tagged reposts
   length.py      reading time from each article's own text
   build.py       runs the pipeline and writes site/data/today.json
-  publish.py     one list (data/<field>.json), page (<field>/) and RSS feed per field
+  publish.py     one list (data/<field>.json), page (<field>/) and RSS feed per field,
+                 the sitemap, robots.txt and app manifest
   health.py      warnings for silent sources and data/health.json, the feed health report
   archive.py     turns a day's list into its small archive file
 archive/         every day's reads (field, topic, title, link, source), committed by daily.yml
 site/
   index.html     the page
-  assets/        app.js, theme.js, style.css, favicon
-  404.html, robots.txt, vercel.json, _headers
+  assets/        app.js, theme.js, style.css, favicon, icons/ and og/ (share cards)
+  404.html, vercel.json, _headers
+scripts/
+  make_cards.py  draws the share cards (run on a Mac, commit the PNGs)
+  make_icons.py  draws the home screen icons from the favicon
 tests/           unit tests, Playwright browser tests, fixtures
 .github/workflows/
   ci.yml         tests on every push and pull request

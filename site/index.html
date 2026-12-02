@@ -13,8 +13,19 @@
 <meta property="og:title" content="Daily Pull">
 <meta property="og:description" content="A few good reads for your work, every day. Ranked by people, not AI. No account, no email, no noise.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Daily Pull">
+<meta property="og:url" content="https://rahulshendre.github.io/dailypull/">
+<meta property="og:image" content="https://rahulshendre.github.io/dailypull/assets/og/home.png?v=73907d0f9a">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Daily Pull: a few good reads for your work, every day">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://rahulshendre.github.io/dailypull/">
 <link rel="alternate" type="application/rss+xml" title="Daily Pull" href="feed.xml">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Daily Pull">
 <script src="assets/theme.js"></script>
 <link rel="stylesheet" href="assets/style.css">
 <script src="assets/app.js" defer></script>
@@ -35,17 +46,16 @@
   <main id="main" tabindex="-1">
     <section id="view-loading" class="status" aria-live="polite">
       <p class="status-text">Pulling today's reads</p>
-      <div class="pullbar" aria-hidden="true"><span></span></div>
     </section>
 
     <section id="view-error" class="status" hidden>
-      <h1 class="status-title">Couldn't pull today's list.</h1>
+      <h1 class="status-title" tabindex="-1">Couldn't pull today's list.</h1>
       <p class="status-text" id="error-text">Check your connection, then try again.</p>
       <button class="primary" id="retry" type="button">Try again</button>
     </section>
 
     <section id="view-field" hidden>
-      <h1 class="setup-title">What do you do?</h1>
+      <h1 class="setup-title" tabindex="-1">What do you do?</h1>
       <p class="lede">Pick the closest one. Every day you get a few things worth reading for it: what people upvoted, what newsletter editors picked, and one classic that still holds up.</p>
       <ul class="fields" id="field-list"></ul>
       <p class="fine">No account, no email. Your choice stays in this browser.</p>
@@ -57,8 +67,9 @@
     <section id="view-setup" hidden>
       <form id="setup-form" novalidate>
         <p class="crumb"><span id="setup-field"></span> <button class="text-button" type="button" id="change-field">Change</button></p>
-        <h1 class="setup-title">What do you want to read about?</h1>
-        <p class="lede">Untick what you don't care about. Each day you get only the best reads in the rest.</p>
+        <h1 class="setup-title" tabindex="-1">What do you want to read about?</h1>
+        <p class="lede" id="setup-lede">Untick what you don't care about. Each day you get only the best reads in the rest.</p>
+        <p class="form-error" id="setup-error" role="alert" hidden>Pick at least one topic.</p>
         <fieldset class="topics">
           <legend class="visually-hidden">Topics</legend>
           <div id="topic-grid"></div>
@@ -72,7 +83,6 @@
           <div class="segmented" id="amount"></div>
           <p class="amount-note">With 3 or 5, one of them is a classic.</p>
         </fieldset>
-        <p class="form-error" id="setup-error" role="alert" hidden>Pick at least one topic.</p>
         <div class="setup-actions">
           <button class="primary" type="submit" id="setup-save">Show my reads</button>
           <button class="text-button" type="button" id="setup-cancel" hidden>Cancel</button>
@@ -82,7 +92,7 @@
     </section>
 
     <section id="view-today" hidden>
-      <h1 class="date" id="today-date"></h1>
+      <h1 class="date" id="today-date" tabindex="-1"></h1>
       <p class="for" id="today-for" hidden></p>
       <p class="notice" id="notice" role="status" hidden></p>
       <ol class="reads" id="reads"></ol>
@@ -100,11 +110,21 @@
     </section>
   </main>
 
-  <footer class="foot" id="foot">
+  <footer class="foot" id="foot" hidden>
     <p id="foot-sources">Ranked by people, not AI: votes on Hacker News, Lobsters, Tildes, GitHub and Mastodon, picks from newsletter editors, and hundreds of blogs, journals and magazines.</p>
     <p>No account, no email, no tracking. Your topics and what you've read stay in this browser.</p>
     <p id="foot-feed" hidden></p>
-    <p class="keys">Keys: <kbd>j</kbd> <kbd>k</kbd> move, <kbd>o</kbd> open, <kbd>x</kbd> mark read.</p>
+    <details class="remind" id="remind" hidden>
+      <summary>Remind me every day</summary>
+      <div class="remind-row">
+        <label for="remind-time">At</label>
+        <input type="time" id="remind-time" value="08:00">
+        <button class="button" type="button" id="remind-get">Add to calendar</button>
+      </div>
+      <p>You get a calendar file with one event that repeats daily and links to this page. It is made in your browser. Nothing is sent or stored.</p>
+      <p id="remind-done" role="status" hidden>Open the file to add the event to your calendar.</p>
+    </details>
+    <p class="keys" id="keys" hidden>Keys: <kbd>j</kbd> <kbd>k</kbd> move, <kbd>o</kbd> open, <kbd>x</kbd> mark read.</p>
   </footer>
 </div>
 <noscript><p class="noscript">Daily Pull needs JavaScript to pick reads for your topics.</p></noscript>

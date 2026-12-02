@@ -8,6 +8,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import shutil
 import socketserver
 import threading
@@ -121,9 +122,11 @@ def page(browser, site):
 
 
 def setup(page, topics=("AI and coding agents",), amount="3", field="engineering"):
-    """First visit: pick a field, keep only `topics` ticked, pick an amount."""
+    """First visit: one tap on a field shows its reads; then Topics keeps only `topics` and picks an amount."""
     page.wait_for_selector("#view-field:not([hidden])")
     page.click(f".field-pick[data-field='{field}']")
+    page.wait_for_selector("#view-today:not([hidden])")
+    page.click("#edit-topics")
     page.wait_for_selector("#view-setup:not([hidden])")
     page.evaluate("document.querySelectorAll('input[name=topic]').forEach((i) => { i.checked = false; })")
     for t in topics:
@@ -137,29 +140,48 @@ def titles(page):
     return page.locator("#reads .read h2 a").all_inner_texts()
 
 
-def test_first_visit_asks_what_you_do_then_ticks_that_fields_topics(page, site):
+def test_first_visit_is_one_tap_from_the_list(page, site):
     page.goto(site.url)
     page.wait_for_selector("#view-field:not([hidden])")
     assert page.locator(".field-pick").count() == 14  # 13 fields and "Something else"
     assert page.locator("#field-cancel").is_hidden()
-    page.click(".field-pick[data-field='design']")
+    page.click(".field-pick[data-field='engineering']")
+    page.wait_for_selector("#view-today:not([hidden])")
+    # every engineering topic, best first, and the classic from Security
+    assert titles(page) == ["AI read 0", "AI read 1", "Reflections on Trusting Trust"]
+    assert page.url == site.url + "engineering/"
+    prefs = page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1'))")
+    assert prefs == {"field": "engineering", "topics": list(TOPICS), "count": 3}
+    page.click("#edit-topics")  # topics and the count stay editable
     page.wait_for_selector("#view-setup:not([hidden])")
-    assert page.inner_text("#setup-field") == "Designer"
-    grid = page.locator("#topic-grid input[name=topic]")
-    assert grid.count() == 4 and all(grid.nth(i).is_checked() for i in range(4))
+    assert page.inner_text("#setup-field") == "Software engineer"
+    assert page.locator("#topic-grid input[name=topic]:checked").count() == len(TOPICS)
     assert page.locator("#more-fields").get_attribute("open") is None
     assert page.locator("#other-fields input[name=topic]:checked").count() == 0
+    assert page.errors == []
+
+
+def test_picking_another_field_starts_with_its_topics_and_keeps_the_count(page, site):
+    page.goto(site.url)
+    setup(page, topics=("DevOps and SRE",), amount="5")
+    page.click("#edit-topics")
     page.click("#change-field")
     page.wait_for_selector("#view-field:not([hidden])")
-    page.click(".field-pick[data-field='engineering']")
-    assert page.locator("#topic-grid input[name=topic]:checked").count() == len(TOPICS)
+    page.click(".field-pick[data-field='design']")
+    page.wait_for_selector("#view-today:not([hidden])")
+    prefs = page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1'))")
+    assert prefs == {"field": "design", "topics": ["ux", "visual", "type", "objects"], "count": 5}
+    page.click("#edit-topics")
+    page.click("#change-field")
+    page.click(".field-pick[data-field='design']")  # the same field again keeps the reader's own topics
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1'))") == prefs
     assert page.errors == []
 
 
 def test_setup_needs_at_least_one_topic(page, site):
     page.goto(site.url)
-    page.click(".field-pick[data-field='space']")
-    page.evaluate("document.querySelectorAll('input[name=topic]').forEach((i) => { i.checked = false; })")
+    page.click(".field-pick[data-field='all']")
     page.click("#setup-save")
     assert page.locator("#setup-error").is_visible()
     page.click("label.topic:has-text('Planets and exploration')")
@@ -204,7 +226,6 @@ def test_shows_best_reads_for_chosen_topics(page, site):
     setup(page)
     assert titles(page) == ["AI read 0", "AI read 1", "AI read 2"]
     assert page.locator("h1#today-date").inner_text().strip() != ""
-    assert page.locator("h1#today-date").get_attribute("data-shadow") == page.inner_text("h1#today-date")
     assert page.locator("#reads .signals").first.inner_text() == "400 points on Hacker News, picked by Import AI"
     assert page.locator("#reads .meta").first.inner_text().startswith("example.com")
     link = page.locator("#reads .read h2 a").first
@@ -213,6 +234,7 @@ def test_shows_best_reads_for_chosen_topics(page, site):
     assert page.locator("#reads .meta a:has-text('Discussion')").count() == 3
     assert "Ranked by people, not AI" in page.inner_text("#foot-sources")
     assert "80 sources" in page.inner_text("#foot-sources")
+    assert page.title() == "3 reads for software engineers: Daily Pull"
     assert page.locator(".classic").count() == 0  # no classic in these topics
     assert page.errors == []
 
@@ -338,7 +360,6 @@ def test_error_state_and_retry(page, site):
         f.unlink()
     page.goto(site.url)
     page.click(".field-pick[data-field='engineering']")
-    page.click("#setup-save")
     page.wait_for_selector("#view-error:not([hidden])")
     site.write(make_data())
     page.click("#retry")
@@ -437,7 +458,6 @@ def test_a_field_page_opens_straight_to_its_reads(page, site):
     page.wait_for_selector("#view-today:not([hidden])")
     assert page.title().endswith("Daily Pull")
     assert titles(page)[:2] == ["AI read 0", "AI read 1"]  # every engineering topic, best first
-    assert page.inner_text("#today-for") == "For software engineers"
     assert page.evaluate("localStorage.getItem('dp.prefs.v1')") is None  # nothing saved until you change it
     page.click("#edit-topics")
     assert page.inner_text("#setup-field") == "Software engineer"
@@ -461,7 +481,262 @@ def test_changing_field_on_a_field_page_moves_to_that_fields_address(page, site)
     page.click("#edit-topics")
     page.click("#change-field")
     page.click(".field-pick[data-field='design']")
-    page.click("#setup-save")
     page.wait_for_url(site.url + "design/")
     page.wait_for_selector("#view-today:not([hidden]), #empty")
     assert page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1')).field") == "design"
+
+
+def test_a_shared_field_page_says_what_it_is_once(page, site):
+    page.goto(site.url + "engineering/")
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.inner_text("#today-for") == ("A few good reads for software engineers, new every morning. "
+                                             "Tick one when you've read it.")
+    page.click("#reads .tick")
+    page.reload()
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.inner_text("#today-for") == "For software engineers"  # a returning reader is not told again
+
+
+def test_readers_who_chose_a_field_are_not_told_what_it_is(page, site):
+    page.goto(site.url)
+    page.click(".field-pick[data-field='engineering']")
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.inner_text("#today-for") == "For software engineers"
+
+
+def test_reads_without_votes_do_not_claim_to_be_ranked_by_people(page, site):
+    page.goto(site.url)
+    setup(page, topics=("DevOps and SRE",))
+    assert page.inner_text("#foot-sources").startswith("Picked from 80 blogs, journals and magazines, without AI.")
+
+
+@pytest.mark.parametrize("zone", ["America/Los_Angeles", "Pacific/Kiritimati"])
+def test_the_date_is_the_readers_own_and_the_late_notice_names_the_lists(browser, site, zone):
+    data = make_data(next_refresh_hours=-5)
+    data["date"] = "2026-12-02"
+    site.write(data)
+    ctx = browser.new_context(timezone_id=zone, locale="en-US")
+    pg = ctx.new_page()
+    pg.goto(site.url)
+    setup(pg)
+    local = pg.evaluate("new Date().toLocaleDateString('en-US', {weekday: 'long', month: 'long', day: 'numeric'})")
+    weekday, month_day = local.split(", ", 1)
+    assert pg.inner_text("#today-date").replace("\u00a0", " ") == f"{weekday}, {month_day}"
+    assert pg.inner_text("#notice").startswith("This is the list from Wednesday, December 2.")
+    ctx.close()
+
+
+def test_something_else_asks_to_tick_and_shows_its_error_in_view(browser, site):
+    ctx = browser.new_context(viewport={"width": 375, "height": 812})
+    pg = ctx.new_page()
+    pg.goto(site.url)
+    pg.click(".field-pick[data-field='all']")
+    assert pg.inner_text("#setup-lede").startswith("Tick the topics you want.")
+    pg.click("#setup-save")  # far down the page, under every field's topics
+    error = pg.locator("#setup-error")
+    assert error.is_visible()
+    box = error.bounding_box()
+    assert 0 <= box["y"] and box["y"] + box["height"] <= 812
+    assert pg.evaluate("document.activeElement.name") == "topic"
+    ctx.close()
+
+
+def test_focus_moves_to_each_views_heading(page, site):
+    page.goto(site.url)
+    page.wait_for_selector("#view-field:not([hidden])")
+    assert page.evaluate("document.activeElement === document.body")  # a page load leaves focus alone
+    page.focus(".field-pick[data-field='engineering']")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.evaluate("document.activeElement.id") == "today-date"
+    page.click("#edit-topics")
+    assert page.evaluate("document.activeElement.textContent") == "What do you want to read about?"
+    page.click("#setup-save")
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.evaluate("document.activeElement.id") == "today-date"
+    outline = page.evaluate("getComputedStyle(document.activeElement).outlineStyle")
+    assert outline == "none"
+    page.click("#more")
+    assert page.evaluate("document.activeElement.textContent") == "AI read 3"  # Show more keeps its own focus
+
+
+def test_screen_readers_skip_the_separators(page, site):
+    page.goto(site.url)
+    setup(page)
+    meta = page.locator("#reads .meta").first
+    assert "|" not in meta.aria_snapshot()
+    assert page.evaluate("getComputedStyle(document.querySelector('#reads .meta > span + span'), '::before').content") \
+        == '"|" / ""'
+
+
+def test_the_tick_keeps_its_name_and_says_what_a_click_does(page, site):
+    page.goto(site.url)
+    setup(page, amount="1")
+    tick = page.locator("#reads .tick").first
+    assert tick.get_attribute("aria-label") == "Read: AI read 0"
+    assert tick.get_attribute("title") == "Mark as read"
+    tick.click()
+    assert tick.get_attribute("aria-label") == "Read: AI read 0"
+    assert tick.get_attribute("aria-pressed") == "true"
+    assert tick.get_attribute("title") == "Mark as unread"
+
+
+def test_the_footer_waits_for_the_list_so_nothing_jumps(browser, site):
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    pg = ctx.new_page()
+    held = []
+    pg.route("**/data/engineering.json", lambda route: held.append(route))
+    pg.goto(site.url + "engineering/")
+    pg.wait_for_function("document.querySelectorAll('#view-loading:not([hidden])').length === 1")
+    pg.wait_for_timeout(100)
+    assert pg.locator("#foot").is_hidden()
+    assert pg.locator("#keys").is_hidden()
+    held[0].continue_()
+    pg.wait_for_selector("#view-today:not([hidden])")
+    assert pg.locator("#foot").is_visible()
+    shift = pg.evaluate("""() => new Promise((done) => {
+      let total = 0;
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) if (!e.hadRecentInput) total += e.value;
+      }).observe({ type: "layout-shift", buffered: true });
+      setTimeout(() => done(total), 200);
+    })""")
+    assert shift < 0.01
+    ctx.close()
+
+
+def unfold_ics(raw: bytes) -> list[str]:
+    """Check the wire format of an iCalendar file (RFC 5545 section 3.1) and return its content lines."""
+    assert raw.endswith(b"\r\n")
+    assert raw.count(b"\n") == raw.count(b"\r\n") and raw.count(b"\r") == raw.count(b"\r\n")  # CRLF only
+    physical = raw[:-2].split(b"\r\n")
+    assert all(len(line) <= 75 for line in physical), [line for line in physical if len(line) > 75]
+    return raw.decode("utf-8").replace("\r\n ", "").split("\r\n")[:-1]
+
+
+def test_remind_me_every_day_makes_a_daily_calendar_event(page, site):
+    page.goto(site.url)
+    page.click(".field-pick[data-field='medicine']")
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.locator("#remind").is_visible()
+    page.click("#remind summary")
+    page.fill("#remind-time", "07:30")
+    with page.expect_download() as download:
+        page.click("#remind-get")
+    assert download.value.suggested_filename == "daily-pull-reminder.ics"
+    raw = Path(download.value.path()).read_bytes()
+    assert b"\r\n " in raw  # the long description is folded
+    lines = unfold_ics(raw)
+    assert lines[0] == "BEGIN:VCALENDAR" and lines[-1] == "END:VCALENDAR"
+    assert lines.count("BEGIN:VEVENT") == 1 and lines.count("END:VEVENT") == 1
+    event = lines[lines.index("BEGIN:VEVENT") + 1:lines.index("BEGIN:VALARM")]
+    props = dict(line.split(":", 1) for line in event)
+    assert "VERSION:2.0" in lines and any(line.startswith("PRODID:") for line in lines)
+    assert re.fullmatch(r"[0-9a-f-]{32,36}", props["UID"])
+    assert re.fullmatch(r"\d{8}T\d{6}Z", props["DTSTAMP"])  # UTC
+    assert re.fullmatch(r"\d{8}T073000", props["DTSTART"])  # floating: no Z, no TZID
+    assert props["RRULE"] == "FREQ=DAILY"
+    assert props["SUMMARY"] == "Daily Pull: today's reads"
+    assert props["URL"] == site.url + "medicine/"
+    assert props["DESCRIPTION"] == ("A few good reads for doctors\\, nurses and med students\\, new every morning: "
+                                    + site.url + "medicine/")
+    assert "TRIGGER:PT0S" in lines
+    assert page.locator("#remind-done").is_visible()
+
+    with page.expect_download() as again:
+        page.click("#remind-get")
+    second = dict(line.split(":", 1) for line in unfold_ics(Path(again.value.path()).read_bytes())
+                  if line.startswith("UID:"))
+    assert second["UID"] != props["UID"]
+    assert page.errors == []
+
+
+def test_remind_shows_only_with_the_list(page, site):
+    page.goto(site.url)
+    page.wait_for_selector("#view-field:not([hidden])")
+    assert page.locator("#remind").is_hidden()
+
+
+def png_size(path: Path) -> tuple[int, int]:
+    head = path.read_bytes()[:24]
+    assert head[:8] == b"\x89PNG\r\n\x1a\n"
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def test_the_site_installs_to_a_home_screen(page, site):
+    page.goto(site.url + "design/")  # a field page finds the one manifest at the site root
+    page.wait_for_selector("#view-today:not([hidden]), #empty")
+    href = page.evaluate("document.querySelector('link[rel=manifest]').href")
+    assert href == site.url + "manifest.webmanifest"
+    manifest = page.request.get(href).json()
+    assert manifest["name"] == manifest["short_name"] == publish.SITE_NAME
+    assert manifest["start_url"] == "./" and manifest["display"] == "standalone"
+    assert manifest["theme_color"] == manifest["background_color"] == "#FFFFFF"
+    for icon in manifest["icons"]:
+        width, height = png_size(site.root / icon["src"])
+        assert icon["sizes"] == f"{width}x{height}" and icon["type"] == "image/png"
+    assert {i.get("purpose", "any") for i in manifest["icons"]} == {"any", "maskable"}
+    touch = page.evaluate("document.querySelector('link[rel=apple-touch-icon]').href")
+    assert touch == site.url + "assets/icons/apple-touch-icon.png"
+    assert png_size(site.root / "assets/icons/apple-touch-icon.png") == (180, 180)
+
+
+def test_the_browser_bar_follows_the_theme_the_reader_picks(page, site):
+    page.goto(site.url)
+    page.wait_for_selector("#view-field:not([hidden])")
+    colors = lambda: page.eval_on_selector_all("meta[name=theme-color]", "ms => ms.map((m) => m.content)")
+    assert colors() == ["#FFFFFF", "#000000"]  # light and dark, from the system
+    page.click("#theme-toggle")
+    assert colors() == ["#000000", "#000000"]
+    page.reload()
+    page.wait_for_selector("#view-field:not([hidden])")
+    assert colors() == ["#000000", "#000000"]
+
+
+def test_reading_on_a_shared_field_page_remembers_the_field(page, site):
+    page.goto(site.url + "engineering/")
+    page.wait_for_selector("#view-today:not([hidden])")
+    page.click("#reads .tick")
+    prefs = page.evaluate("JSON.parse(localStorage.getItem('dp.prefs.v1'))")
+    assert prefs == {"field": "engineering", "topics": list(TOPICS), "count": 3}
+    page.goto(site.url)
+    page.wait_for_selector("#view-today:not([hidden])")
+    assert page.url == site.url + "engineering/"
+
+
+def test_reading_another_field_never_replaces_saved_topics(page, site):
+    page.goto(site.url)
+    setup(page, field="design", topics=("Typography",))
+    saved = page.evaluate("localStorage.getItem('dp.prefs.v1')")
+    page.goto(site.url + "engineering/")
+    page.wait_for_selector("#view-today:not([hidden])")
+    page.click("#reads .tick")
+    assert page.evaluate("localStorage.getItem('dp.prefs.v1')") == saved
+
+
+def test_each_field_is_a_real_link_to_its_page(page, site):
+    page.goto(site.url)
+    page.wait_for_selector("#view-field:not([hidden])")
+    links = page.locator("#field-list a.field-pick")
+    assert links.count() == 13
+    assert links.first.get_attribute("href") == site.url + "engineering/"
+    assert page.locator("#field-list button.field-pick[data-field='all']").count() == 1
+    with page.context.expect_page() as tab:
+        page.click(".field-pick[data-field='design']", modifiers=["ControlOrMeta"])
+    tab.value.wait_for_load_state()
+    assert tab.value.url == site.url + "design/"
+    tab.value.close()
+    assert page.locator("#view-field").is_visible()  # this page stays where it was
+    assert page.evaluate("localStorage.getItem('dp.prefs.v1')") is None
+
+
+def test_summaries_stop_after_three_lines_on_phones(browser, site):
+    ctx = browser.new_context(viewport={"width": 375, "height": 812})
+    pg = ctx.new_page()
+    pg.goto(site.url)
+    setup(pg, topics=("DevOps and SRE",))
+    clamp = "getComputedStyle(document.querySelector('#reads .excerpt')).webkitLineClamp"
+    assert pg.evaluate(clamp) == "3"
+    pg.set_viewport_size({"width": 1100, "height": 900})
+    assert pg.evaluate(clamp) == "none"  # wide screens show the whole summary
+    ctx.close()
