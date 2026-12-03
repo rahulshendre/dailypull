@@ -137,6 +137,16 @@ jobs:
           echo "The live list never showed $DAY"
           exit 1
 
+      # Dead man's switch: Healthchecks.io emails the owner when no ping arrives for
+      # about a day and a half, which means no fresh list reached readers. Without the
+      # HC_PING_URL secret this step does nothing, and a failed ping never fails the job.
+      - name: Tell Healthchecks today's list is live
+        env:
+          HC_PING_URL: ${{ secrets.HC_PING_URL }}
+        run: |
+          if [ -z "$HC_PING_URL" ]; then echo "No HC_PING_URL secret, skipping"; exit 0; fi
+          curl -fsS -m 10 --retry 3 -o /dev/null "$HC_PING_URL" && echo "Pinged" || echo "Ping failed"
+
       - name: Commit it to archive/
         env:
           DAY: ${{ needs.build.outputs.date }}
