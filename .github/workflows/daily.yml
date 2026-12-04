@@ -6,7 +6,16 @@ on:
     # build is tried every three hours and the first run that gets through does
     # the work. The first time must match REFRESH_UTC in pipeline/config.py.
     - cron: "17 */3 * * *"
+  # GitHub has created no scheduled run for this account since 1 December 2026, so
+  # outside timers start the build here too. A person or the Mac backstop gets a
+  # forced build by default. A timer that ticks all day sends force=false, and its
+  # runs stop after the check once today's list is live.
   workflow_dispatch:
+    inputs:
+      force:
+        description: Build even when today's list is already live
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -41,7 +50,7 @@ jobs:
 
   build:
     needs: check
-    if: needs.check.outputs.built != 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.check.outputs.built != 'true' || (github.event_name == 'workflow_dispatch' && format('{0}', inputs.force) != 'false')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
