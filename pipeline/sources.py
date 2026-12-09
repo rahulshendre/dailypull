@@ -349,7 +349,13 @@ def parse_github_trending(page: str) -> list[dict]:
 # ---------- fetchers ----------
 
 async def _get(client: httpx.AsyncClient, url: str) -> httpx.Response:
-    resp = await client.get(url)
+    try:
+        resp = await client.get(url)
+    except httpx.TransportError:
+        # A timeout or a dropped connection is often gone a few seconds later. A 403 is not, so
+        # only network errors get the second try.
+        await asyncio.sleep(config.RETRY_PAUSE)
+        resp = await client.get(url)
     resp.raise_for_status()
     return resp
 

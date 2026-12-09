@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 import httpx
+import pytest
 
 from pipeline import config, sources
 
@@ -332,8 +333,30 @@ def test_gather_all_survives_broken_sources(monkeypatch):
     assert status["Reddit"].startswith("skipped")
 
 
+def test_a_dropped_connection_gets_one_retry_and_a_403_gets_none(monkeypatch):
+    monkeypatch.setattr(config, "RETRY_PAUSE", 0)
+    calls = {"flaky": 0, "blocked": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        key = request.url.host.split(".")[0]
+        calls[key] += 1
+        if key == "flaky" and calls[key] == 1:
+            raise httpx.ReadError("connection reset", request=request)
+        return httpx.Response(403 if key == "blocked" else 200, text="ok")
+
+    async def run(url):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await sources._get(client, url)
+
+    assert asyncio.run(run("https://flaky.example/feed")).text == "ok"
+    with pytest.raises(httpx.HTTPStatusError):
+        asyncio.run(run("https://blocked.example/feed"))
+    assert calls == {"flaky": 2, "blocked": 1}
+
+
 def test_fetch_errors_keep_the_http_code_or_the_error_type(monkeypatch):
     monkeypatch.setattr(config, "TILDES_PAUSE", 0)
+    monkeypatch.setattr(config, "RETRY_PAUSE", 0)
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == "lobste.rs":

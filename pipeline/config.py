@@ -70,6 +70,7 @@ TOPIC_PRIORITY += [t for t in TOPICS if t not in TOPIC_PRIORITY]
 MAX_AGE_HOURS = 120       # blog posts older than this are skipped
 PER_FEED = 8              # newest posts taken from each feed
 PER_HOST = 4              # requests to one site at a time
+RETRY_PAUSE = 5.0         # seconds before the one retry after a dropped or timed-out connection
 MAX_CANDIDATES = 3000     # best candidates kept after scoring
 MIN_CANDIDATES = 100      # fewer than this means sources are broken: fail instead of publishing junk
 HISTORY_DAYS = 14         # a link shown in the last N days is not shown again
